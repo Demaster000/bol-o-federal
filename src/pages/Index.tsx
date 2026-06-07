@@ -235,9 +235,9 @@ const Index = () => {
               A melhor plataforma de bolões do Brasil
             </div>
             <h1 className="font-display text-3xl sm:text-5xl md:text-7xl font-bold leading-tight">
-              Sua sorte começa
+              De Cotas Acessíveis a
               <br />
-              <span className="text-gradient-gold">no Sorte Compartilhada</span>
+              <span className="text-gradient-gold">Prêmios Milionários</span>
             </h1>
             <p className="mx-auto mt-4 sm:mt-6 max-w-xl text-sm sm:text-lg text-muted-foreground px-2">
               Participe de bolões da Loteria Federal com cotas acessíveis. 
