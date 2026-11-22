@@ -5,6 +5,7 @@ import { Calendar, Trophy, TrendingUp, ChevronDown, ChevronUp } from 'lucide-rea
 import { Tables } from '@/integrations/supabase/types';
 import CountdownTimer from '@/components/CountdownTimer';
 import ShareButtons from '@/components/ShareButtons';
+import { formatPrize } from '@/lib/formatPrize';
 
 interface PoolCardProps {
   pool: Tables<'pools'> & { lottery_types: Tables<'lottery_types'> | null };
@@ -134,9 +135,7 @@ const PoolCard = ({ pool, onBuy, onEdit }: PoolCardProps) => {
                 <span className="truncate">Prêmio</span>
               </div>
               <p className="font-display font-bold text-foreground text-xs sm:text-sm truncate">
-                R$ {prizeAmount >= 1000000
-                  ? `${(prizeAmount / 1000000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mi`
-                  : prizeAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                {formatPrize(prizeAmount)}
               </p>
             </div>
           )}
@@ -146,11 +145,7 @@ const PoolCard = ({ pool, onBuy, onEdit }: PoolCardProps) => {
               <span className="truncate">Est./cota</span>
             </div>
             <p className="font-display font-bold text-primary text-xs sm:text-sm truncate">
-              {estimatedPerQuota > 0
-                ? `R$ ${estimatedPerQuota >= 1000000
-                    ? `${(estimatedPerQuota / 1000000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mi`
-                    : estimatedPerQuota.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-                : '—'}
+              {estimatedPerQuota > 0 ? formatPrize(estimatedPerQuota) : '—'}
             </p>
           </div>
           <div className="rounded-lg bg-muted/50 p-2 sm:p-3 min-w-0">
