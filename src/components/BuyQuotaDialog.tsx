@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Minus, Plus, Copy, Check, Loader2, QrCode, Clock } from 'lucide-react';
+import { Minus, Plus, Copy, Check, Loader2, QrCode, Clock, CreditCard } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -18,7 +18,7 @@ interface BuyQuotaDialogProps {
 }
 
 type PixState = {
-  step: 'form' | 'pix' | 'success' | 'error' | 'expired';
+  step: 'form' | 'pix' | 'card' | 'success' | 'error' | 'expired';
   paymentId?: string;
   qrCode?: string;
   qrCodeImage?: string;
@@ -28,6 +28,9 @@ type PixState = {
 
 const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps) => {
   const [quantity, setQuantity] = useState(1);
+  const [method, setMethod] = useState<'PIX' | 'CREDIT_CARD'>('PIX');
+  const [buyer, setBuyer] = useState({name:'',cpfCnpj:'',phone:'',postalCode:'',addressNumber:'',holderName:'',number:'',expiryMonth:'',expiryYear:'',ccv:''});
+  const setField=(key:keyof typeof buyer,value:string)=>setBuyer(prev=>({...prev,[key]:value}));
   const [loading, setLoading] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -83,7 +86,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
         if (!token) return;
 
         const response = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/pix-check-status`,
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/asaas-check-status`,
           {
             method: 'POST',
             headers: {
@@ -144,7 +147,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
       const token = session?.session?.access_token;
 
       const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/pix-create-charge`,
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/asaas-create-charge`,
         {
           method: 'POST',
           headers: {
@@ -152,7 +155,8 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
             Authorization: `Bearer ${token}`,
             apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
           },
-          body: JSON.stringify({ pool_id: pool.id, quantity }),
+          body: JSON.stringify({ pool_id: pool.id, quantity, method, name:buyer.name,cpfCnpj:buyer.cpfCnpj,phone:buyer.phone,postalCode:buyer.postalCode,addressNumber:buyer.addressNumber,
+            ...(method==='CREDIT_CARD'?{creditCard:{holderName:buyer.holderName,number:buyer.number,expiryMonth:buyer.expiryMonth,expiryYear:buyer.expiryYear,ccv:buyer.ccv}}:{}) }),
         }
       );
 
@@ -163,7 +167,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
       }
 
       setPixState({
-        step: 'pix',
+        step: method === 'PIX' ? 'pix' : 'card',
         paymentId: data.payment_id,
         qrCode: data.qr_code,
         qrCodeImage: data.qr_code_image,
@@ -219,6 +223,14 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
       </Dialog>
     );
   }
+
+  if (pixState.step === 'card') return (
+    <Dialog open={open} onOpenChange={(o)=>{if(!o)handleClose();}}><DialogContent className="bg-card max-w-lg text-center space-y-4 p-8">
+      <Loader2 className="mx-auto h-9 w-9 animate-spin text-primary"/><DialogTitle>Verificando pagamento</DialogTitle>
+      <DialogDescription>O cartão foi enviado para autorização. Aguarde a confirmação antes de tentar novamente.</DialogDescription>
+      <Button variant="outline" onClick={handleClose}>Fechar e acompanhar depois</Button>
+    </DialogContent></Dialog>
+  );
 
   // PIX expired screen
   if (pixState.step === 'expired') {
@@ -333,7 +345,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
       <DialogContent className="bg-card border-border w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="font-display text-lg sm:text-xl">Comprar Cotas</DialogTitle>
-          <DialogDescription className="text-muted-foreground">Selecione a quantidade e pague via PIX.</DialogDescription>
+          <DialogDescription className="text-muted-foreground">Selecione a quantidade e pague por PIX. Cartão temporariamente indisponível até homologação de segurança.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -387,13 +399,21 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
             </div>
           </div>
 
-          {/* Payment method */}
-          <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-center gap-3">
-            <QrCode className="h-5 w-5 text-primary shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">Pagamento via PIX</p>
-              <p className="text-xs text-muted-foreground">QR Code válido por 30 minutos</p>
-            </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant={method==='PIX'?'default':'outline'} onClick={()=>setMethod('PIX')}><QrCode className="h-4 w-4 mr-2"/> PIX</Button>
+            <Button type="button" variant={method==='CREDIT_CARD'?'default':'outline'} disabled title="Indisponível até homologação PCI e antifraude" onClick={()=>setMethod('CREDIT_CARD')}><CreditCard className="h-4 w-4 mr-2"/> Cartão</Button>
+          </div>
+          <div className="space-y-2">
+            <Label>Nome completo</Label><Input autoComplete="name" value={buyer.name} onChange={e=>setField('name',e.target.value)}/>
+            <Label>CPF/CNPJ</Label><Input inputMode="numeric" value={buyer.cpfCnpj} onChange={e=>setField('cpfCnpj',e.target.value)}/>
+            {method==='CREDIT_CARD'&&<>
+              <Label>Telefone com DDD</Label><Input inputMode="tel" autoComplete="tel" value={buyer.phone} onChange={e=>setField('phone',e.target.value)}/>
+              <Label>Nome impresso no cartão</Label><Input autoComplete="cc-name" value={buyer.holderName} onChange={e=>setField('holderName',e.target.value)}/>
+              <Label>Número do cartão</Label><Input autoComplete="cc-number" inputMode="numeric" value={buyer.number} onChange={e=>setField('number',e.target.value)}/>
+              <div className="grid grid-cols-3 gap-2"><div><Label>Mês</Label><Input placeholder="MM" autoComplete="cc-exp-month" value={buyer.expiryMonth} onChange={e=>setField('expiryMonth',e.target.value)}/></div><div><Label>Ano</Label><Input placeholder="AAAA" autoComplete="cc-exp-year" value={buyer.expiryYear} onChange={e=>setField('expiryYear',e.target.value)}/></div><div><Label>CVV</Label><Input type="password" autoComplete="cc-csc" value={buyer.ccv} onChange={e=>setField('ccv',e.target.value)}/></div></div>
+              <div className="grid grid-cols-2 gap-2"><div><Label>CEP</Label><Input autoComplete="postal-code" value={buyer.postalCode} onChange={e=>setField('postalCode',e.target.value)}/></div><div><Label>Número</Label><Input value={buyer.addressNumber} onChange={e=>setField('addressNumber',e.target.value)}/></div></div>
+              <p className="text-xs text-muted-foreground">Dados do cartão são enviados diretamente ao backend por HTTPS, sem armazenamento no banco. É necessário validar requisitos PCI DSS antes da produção.</p>
+            </>}
           </div>
 
           {/* Consent Terms */}
@@ -401,7 +421,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
             <p className="font-semibold text-foreground text-sm mb-2">Declaração de Consentimento</p>
             <div className="text-xs text-muted-foreground space-y-2 leading-relaxed">
               <p>
-                Ao efetuar o Pix da cota, o participante declara ciência e aceitação plena das regras acima,
+                Ao efetuar o pagamento da cota, o participante declara ciência e aceitação plena das regras acima,
                 constituindo acordo consensual e informal, independente da Caixa Econômica Federal, regido pela
                 liberdade contratual (art. 421 e ss. do Código Civil) e boa-fé objetiva (art. 422 do CC).
                 Este bolão não é oficial da Caixa.
@@ -439,12 +459,12 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
               {loading ? (
                 <>
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  Gerando PIX...
+                  Processando...
                 </>
               ) : (
                 <>
                   <QrCode className="mr-1.5 h-4 w-4" />
-                  Gerar QR Code PIX
+                  Continuar pagamento
                 </>
               )}
             </Button>
