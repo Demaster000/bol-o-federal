@@ -76,7 +76,7 @@ const PoolCard = ({ pool, onBuy, onEdit }: PoolCardProps) => {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group relative overflow-hidden rounded-xl border border-border bg-card transition-all hover:shadow-glow w-full"
+      className="group relative overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:border-primary/50 hover:shadow-glow w-full"
     >
       {/* Header com nome da loteria */}
       <div className={`bg-gradient-to-r ${gradient} px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between`}>

@@ -6,23 +6,23 @@
 
 @layer base {
   :root {
-    --background: 220 20% 6%;
+    --background: 215 28% 7%;
     --foreground: 60 10% 95%;
 
-    --card: 220 18% 10%;
+    --card: 215 23% 11%;
     --card-foreground: 60 10% 95%;
 
     --popover: 220 18% 10%;
     --popover-foreground: 60 10% 95%;
 
-    --primary: 152 60% 36%;
+    --primary: 155 66% 40%;
     --primary-foreground: 60 10% 98%;
 
     --secondary: 42 80% 55%;
     --secondary-foreground: 220 20% 6%;
 
     --muted: 220 15% 15%;
-    --muted-foreground: 220 10% 55%;
+    --muted-foreground: 210 12% 68%;
 
     --accent: 152 40% 20%;
     --accent-foreground: 152 60% 70%;
@@ -30,7 +30,7 @@
     --destructive: 0 72% 51%;
     --destructive-foreground: 60 10% 98%;
 
-    --border: 220 15% 18%;
+    --border: 215 17% 23%;
     --input: 220 15% 18%;
     --ring: 152 60% 36%;
 
@@ -121,4 +121,12 @@
     backdrop-filter: blur(16px);
     border: 1px solid hsl(220 15% 20% / 0.5);
   }
+}
+
+@layer base {
+  :focus-visible { outline: 2px solid hsl(var(--secondary)); outline-offset: 3px; }
+  ::selection { background: hsl(var(--primary) / 0.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

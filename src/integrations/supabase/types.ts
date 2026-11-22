@@ -14,6 +14,165 @@ export type Database = {
   }
   public: {
     Tables: {
+      email_send_log: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          id: string
+          message_id: string | null
+          metadata: Json | null
+          recipient_email: string
+          status: string
+          template_name: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id?: string | null
+          metadata?: Json | null
+          recipient_email: string
+          status: string
+          template_name: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id?: string | null
+          metadata?: Json | null
+          recipient_email?: string
+          status?: string
+          template_name?: string
+        }
+        Relationships: []
+      }
+      email_send_state: {
+        Row: {
+          auth_email_ttl_minutes: number
+          batch_size: number
+          id: number
+          retry_after_until: string | null
+          send_delay_ms: number
+          transactional_email_ttl_minutes: number
+          updated_at: string
+        }
+        Insert: {
+          auth_email_ttl_minutes?: number
+          batch_size?: number
+          id?: number
+          retry_after_until?: string | null
+          send_delay_ms?: number
+          transactional_email_ttl_minutes?: number
+          updated_at?: string
+        }
+        Update: {
+          auth_email_ttl_minutes?: number
+          batch_size?: number
+          id?: number
+          retry_after_until?: string | null
+          send_delay_ms?: number
+          transactional_email_ttl_minutes?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      email_unsubscribe_tokens: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          token: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          token: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          token?: string
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      facebook_post_jobs: {
+        Row: {
+          completed_at: string | null
+          created_at: string | null
+          current_index: number | null
+          groups: Json
+          id: string
+          image_url: string | null
+          interval_minutes: number | null
+          message: string
+          next_run_at: string | null
+          status: string | null
+          total_groups: number | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string | null
+          current_index?: number | null
+          groups?: Json
+          id?: string
+          image_url?: string | null
+          interval_minutes?: number | null
+          message: string
+          next_run_at?: string | null
+          status?: string | null
+          total_groups?: number | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string | null
+          current_index?: number | null
+          groups?: Json
+          id?: string
+          image_url?: string | null
+          interval_minutes?: number | null
+          message?: string
+          next_run_at?: string | null
+          status?: string | null
+          total_groups?: number | null
+        }
+        Relationships: []
+      }
+      facebook_post_settings: {
+        Row: {
+          created_at: string | null
+          enabled: boolean | null
+          groups: Json | null
+          id: string
+          interval_minutes: number | null
+          n8n_webhook_url: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          enabled?: boolean | null
+          groups?: Json | null
+          id?: string
+          interval_minutes?: number | null
+          n8n_webhook_url?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          enabled?: boolean | null
+          groups?: Json | null
+          id?: string
+          interval_minutes?: number | null
+          n8n_webhook_url?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       lottery_types: {
         Row: {
           active: boolean | null
@@ -75,6 +234,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      password_reset_codes: {
+        Row: {
+          code: string
+          created_at: string | null
+          expires_at: string
+          id: string
+          phone: string
+          used: boolean | null
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string | null
+          expires_at: string
+          id?: string
+          phone: string
+          used?: boolean | null
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string | null
+          expires_at?: string
+          id?: string
+          phone?: string
+          used?: boolean | null
+          user_id?: string
+        }
+        Relationships: []
       }
       pix_payments: {
         Row: {
@@ -401,6 +590,30 @@ export type Database = {
         }
         Relationships: []
       }
+      suppressed_emails: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          metadata: Json | null
+          reason: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          metadata?: Json | null
+          reason: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          metadata?: Json | null
+          reason?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -416,6 +629,33 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      whatsapp_broadcast_log: {
+        Row: {
+          broadcast_type: string
+          created_at: string | null
+          id: string
+          last_run_at: string | null
+          message: string | null
+          success: boolean | null
+        }
+        Insert: {
+          broadcast_type: string
+          created_at?: string | null
+          id?: string
+          last_run_at?: string | null
+          message?: string | null
+          success?: boolean | null
+        }
+        Update: {
+          broadcast_type?: string
+          created_at?: string | null
+          id?: string
+          last_run_at?: string | null
+          message?: string | null
+          success?: boolean | null
         }
         Relationships: []
       }
@@ -478,14 +718,42 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
+      cleanup_expired_reset_codes: { Args: never; Returns: undefined }
+      delete_email: {
+        Args: { message_id: number; queue_name: string }
         Returns: boolean
       }
+      enqueue_email: {
+        Args: { payload: Json; queue_name: string }
+        Returns: number
+      }
+      has_role:
+        | {
+            Args: {
+              _role: Database["public"]["Enums"]["app_role"]
+              _user_id: string
+            }
+            Returns: boolean
+          }
+        | { Args: { _role: string; _user_id: string }; Returns: boolean }
       lookup_referral_code: { Args: { _code: string }; Returns: string }
+      move_to_dlq: {
+        Args: {
+          dlq_name: string
+          message_id: number
+          payload: Json
+          source_queue: string
+        }
+        Returns: number
+      }
+      read_email_batch: {
+        Args: { batch_size: number; queue_name: string; vt: number }
+        Returns: {
+          message: Json
+          msg_id: number
+          read_ct: number
+        }[]
+      }
       trigger_whatsapp_broadcast: { Args: never; Returns: undefined }
     }
     Enums: {

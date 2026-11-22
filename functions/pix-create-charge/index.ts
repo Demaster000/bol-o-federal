@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const userEmail = (claimsData.claims.email as string) || "user@example.com";
 
     const { pool_id, quantity } = await req.json();
-    if (!pool_id || !quantity || quantity < 1) {
+    if (typeof pool_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(pool_id) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) {
       return new Response(
         JSON.stringify({ error: "pool_id and quantity required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -92,7 +92,22 @@ Deno.serve(async (req) => {
       }
     }
 
-    const totalAmount = quantity * pool.price_per_quota;
+    if (!Number.isFinite(Number(pool.price_per_quota)) || Number(pool.price_per_quota) <= 0) {
+      return new Response(JSON.stringify({ error: "Preço de cota inválido" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!pool.unlimited_quotas && quantity > Number(pool.total_quotas) - Number(pool.sold_quotas ?? 0)) {
+      return new Response(JSON.stringify({ error: "Quantidade de cotas indisponível" }), {
+        status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const totalAmount = Math.round(quantity * Number(pool.price_per_quota) * 100) / 100;
+    if (!Number.isSafeInteger(Math.round(totalAmount * 100)) || totalAmount <= 0) {
+      return new Response(JSON.stringify({ error: "Valor inválido" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Create PIX payment via Mercado Pago
     const mpResponse = await fetch("https://api.mercadopago.com/v1/payments", {

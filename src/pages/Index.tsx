@@ -35,12 +35,12 @@ const WinningsCarousel = ({ winnings }: { winnings: PoolWithType[] }) => {
 
   const next = useCallback(() => {
     setDirection(1);
-    setPage(prev => (prev + 1) % totalPages);
+    setPage(prev => totalPages > 0 ? (prev + 1) % totalPages : 0);
   }, [totalPages]);
 
   const prev = useCallback(() => {
     setDirection(-1);
-    setPage(prev => (prev - 1 + totalPages) % totalPages);
+    setPage(prev => totalPages > 0 ? (prev - 1 + totalPages) % totalPages : 0);
   }, [totalPages]);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ const WinningsCarousel = ({ winnings }: { winnings: PoolWithType[] }) => {
     return () => clearInterval(timer);
   }, [next, totalPages]);
 
-  useEffect(() => { setPage(0); }, [perPage]);
+  useEffect(() => { setPage(0); }, [perPage, winnings.length]);
 
   const visibleItems = winnings.slice(page * perPage, page * perPage + perPage);
   if (visibleItems.length < perPage && winnings.length >= perPage) {
@@ -76,10 +76,10 @@ const WinningsCarousel = ({ winnings }: { winnings: PoolWithType[] }) => {
         <div className="relative max-w-5xl mx-auto">
           {totalPages > 1 && (
             <>
-              <button onClick={prev} className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 sm:-translate-x-6 z-10 h-9 w-9 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+              <button aria-label="Ver ganhos anteriores" onClick={prev} className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 sm:-translate-x-6 z-10 h-9 w-9 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
                 <ChevronLeft className="h-5 w-5" />
               </button>
-              <button onClick={next} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 sm:translate-x-6 z-10 h-9 w-9 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+              <button aria-label="Ver próximos ganhos" onClick={next} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 sm:translate-x-6 z-10 h-9 w-9 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
                 <ChevronRight className="h-5 w-5" />
               </button>
             </>
@@ -128,6 +128,8 @@ const WinningsCarousel = ({ winnings }: { winnings: PoolWithType[] }) => {
               {Array.from({ length: totalPages }).map((_, i) => (
                 <button
                   key={i}
+                  aria-label={`Ir para página ${i + 1} dos ganhos`}
+                  aria-current={i === page ? "page" : undefined}
                   onClick={() => { setDirection(i > page ? 1 : -1); setPage(i); }}
                   className={`h-2 rounded-full transition-all duration-300 ${i === page ? 'w-6 bg-primary' : 'w-2 bg-muted-foreground/30'}`}
                 />
@@ -232,16 +234,16 @@ const Index = () => {
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
             <div className="mb-4 sm:mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 sm:px-4 py-1 sm:py-1.5 text-xs sm:text-sm text-muted-foreground">
               <Star className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-secondary" />
-              A melhor plataforma de bolões do Brasil
+              Bolões online • acompanhe suas participações
             </div>
             <h1 className="font-display text-3xl sm:text-5xl md:text-7xl font-bold leading-tight">
-              Sua sorte começa
+              Sua sorte começa com
               <br />
-              <span className="text-gradient-gold">no Sorte Compartilhada</span>
+              <span className="text-gradient-gold">uma participação</span>
             </h1>
             <p className="mx-auto mt-4 sm:mt-6 max-w-xl text-sm sm:text-lg text-muted-foreground px-2">
               Participe de bolões da Loteria Federal com cotas acessíveis. 
-              Mais pessoas, mais chances de ganhar!
+              Escolha um bolão, pague por PIX e acompanhe suas cotas e resultados em um só lugar.
             </p>
             <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row justify-center gap-3 sm:gap-4 px-4 sm:px-0">
               {user ? (
@@ -273,9 +275,9 @@ const Index = () => {
       <section className="border-t border-border bg-card/50">
         <div className="container mx-auto grid gap-6 sm:gap-8 px-4 py-10 sm:py-16 grid-cols-1 sm:grid-cols-3">
           {[
-            { icon: Shield, title: 'Seguro e Confiável', desc: 'Suas apostas protegidas com a melhor tecnologia.' },
-            { icon: Zap, title: 'Rápido e Fácil', desc: 'Compre cotas em segundos e acompanhe seus bolões.' },
-            { icon: Trophy, title: 'Resultados em Tempo Real', desc: 'Confira os resultados assim que saírem.' },
+            { icon: Shield, title: 'Acompanhe suas cotas', desc: 'Consulte suas participações e o andamento dos bolões na sua conta.' },
+            { icon: Zap, title: 'Pagamento por PIX', desc: 'Gere sua cobrança e acompanhe a confirmação do pagamento.' },
+            { icon: Trophy, title: 'Resultados e histórico', desc: 'Consulte os resultados publicados e suas participações anteriores.' },
           ].map((f, i) => (
             <motion.div
               key={f.title}
@@ -346,7 +348,7 @@ const Index = () => {
                       </Button>
                     </Link>
                   )}
-                  <span className="text-xs text-muted-foreground">Sem limite de indicações!</span>
+                  <span className="text-xs text-muted-foreground">Consulte as condições do programa de indicações.</span>
                 </div>
               </div>
             </div>
@@ -364,6 +366,7 @@ const Index = () => {
         </div>
 
         <PoolFilters onFilter={setFilters} />
+        <p className="mb-5 text-sm text-muted-foreground" role="status" aria-live="polite">{filteredPools.length} {filteredPools.length === 1 ? "bolão encontrado" : "bolões encontrados"}</p>
 
         {filteredPools.length > 0 ? (
           <div className="grid gap-6 w-full">
@@ -377,7 +380,7 @@ const Index = () => {
             <p className="mt-4 text-lg text-muted-foreground">
               {pools.length > 0 ? 'Nenhum bolão encontrado com esses filtros.' : 'Nenhum bolão disponível no momento.'}
             </p>
-            <p className="text-sm text-muted-foreground/60">Volte em breve para novas oportunidades!</p>
+            <p className="text-sm text-muted-foreground/60">Experimente outros filtros ou consulte novamente mais tarde.</p>
           </div>
         )}
       </section>

@@ -116,10 +116,10 @@ const Header = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 glass">
-      <div className="container mx-auto flex items-center justify-between px-4 py-3">
+    <header className="sticky top-0 z-50 glass border-b border-border/70 shadow-lg shadow-black/10">
+      <div className="container mx-auto flex items-center justify-between px-4 py-2">
         <Link to="/" className="flex items-center gap-2">
-          <img src={logo} alt="Sorte Compartilhada" className="h-14 sm:h-16 w-auto" />
+          <img src={logo} alt="Sorte Compartilhada" className="h-12 sm:h-14 w-auto" />
         </Link>
 
         <nav className="hidden sm:flex items-center gap-3">
