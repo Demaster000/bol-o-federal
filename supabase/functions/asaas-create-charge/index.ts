@@ -28,7 +28,8 @@ if(re||!reservations?.length)return reply({error:re?.message||"Não foi possíve
 const order={id:reservations[0].order_id};const amount=Number(reservations[0].amount);const reservedUntil=reservations[0].reservation_expires_at;
 const {data:pool}=await db.from("pools").select("title").eq("id",pool_id).single();
 try{
-const customer=await api("/customers",{method:"POST",body:JSON.stringify({name,email:user.email,cpfCnpj:cpf,mobilePhone:phone||undefined,externalReference:user.id})});
+// sem os avisos do Asaas por e-mail e SMS: custam uma taxa extra em cada PIX, e o site já mostra a confirmação
+const customer=await api("/customers",{method:"POST",body:JSON.stringify({name,email:user.email,cpfCnpj:cpf,mobilePhone:phone||undefined,externalReference:user.id,notificationDisabled:true})});
 const payload:any={customer:customer.id,billingType:method,value:amount,dueDate:new Date(Date.now()+86400000).toISOString().slice(0,10),description:`${pool?.title??"Bolão"} - ${quantity} cota(s)`,externalReference:order.id};
 const charge=await api("/payments",{method:"POST",body:JSON.stringify(payload)});
 const qr:any=await api(`/payments/${encodeURIComponent(charge.id)}/pixQrCode`);
