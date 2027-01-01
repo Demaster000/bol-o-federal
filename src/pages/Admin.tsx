@@ -17,7 +17,9 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Pencil, Trophy, Users, Ticket, DollarSign, Trash2, MessageSquare, Download, Copy, BarChart3, MoreVertical, Send, Lock, LockOpen } from 'lucide-react';
 import AdminClaims from '@/components/AdminClaims';
-import AdminWhatsApp from '@/components/AdminWhatsApp';
+import AdminMessages from '@/components/AdminMessages';
+import SendMessageDialog, { type OutgoingMessage } from '@/components/SendMessageDialog';
+import { poolMessage, resultMessage } from '@/lib/messages';
 import AdminPix from '@/components/AdminPix';
 import AdminMetrics from '@/components/AdminMetrics';
 import AdminUsers from '@/components/AdminUsers';
@@ -69,6 +71,7 @@ const Admin = () => {
 
   // Form state
   const [tab, setTab] = useState('pools');
+  const [message, setMessage] = useState<OutgoingMessage | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [resultText, setResultText] = useState('');
   const [prizeAmount, setPrizeAmount] = useState('');
@@ -239,27 +242,16 @@ const Admin = () => {
     };
   };
 
-  const notifyNewPool = async (pool: Tables<'pools'>) => {
-    try {
-      const { data: session } = await supabase.auth.getSession();
-      await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp-send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.session?.access_token}` },
-        body: JSON.stringify({
-          type: 'new_pool',
-          data: { id: pool.id, title: pool.title, price: pool.price_per_quota, prize: pool.prize_amount, draw_date: pool.draw_date, lottery_type_name: lotteryTypes.find((l) => l.id === pool.lottery_type_id)?.name },
-        }),
-      });
-    } catch (err) {
-      console.error('WhatsApp notification error:', err);
-    }
-  };
+  const announce = (pool: Tables<'pools'>, title = 'Divulgar bolão') => setMessage({
+    title, description: 'Confira o texto, abra o WhatsApp e escolha o grupo.',
+    text: poolMessage(pool, lotteryTypes.find((l) => l.id === pool.lottery_type_id)?.name ?? 'Loteria'),
+  });
 
   const handleStatus = async (pool: PoolWithType, status: 'open' | 'closed', message: string) => {
     const { error } = await supabase.from('pools').update({ status }).eq('id', pool.id);
     if (error) return toast({ title: 'Não deu certo', description: error.message, variant: 'destructive' });
     toast({ title: message });
-    if (pool.status === 'draft') notifyNewPool(pool);
+    if (pool.status === 'draft') announce(pool, 'Bolão publicado! Avise o grupo');
     fetchData();
   };
 
@@ -288,7 +280,7 @@ const Admin = () => {
       toast({ title: 'Erro', description: `Não foi possível criar o bolão: ${error.message}`, variant: 'destructive' });
     } else {
       toast({ title: publish ? 'Bolão publicado!' : 'Rascunho salvo', description: publish ? undefined : 'Só você vê. Publique quando estiver pronto.' });
-      if (publish && newPool) notifyNewPool(newPool);
+      if (publish && newPool) announce(newPool, 'Bolão publicado! Avise o grupo');
       setCreateOpen(false);
       setForm(EMPTY_FORM);
       fetchData();
@@ -387,16 +379,7 @@ const Admin = () => {
       toast({ title: 'Erro', description: `Falha ao publicar resultado: ${error.message}`, variant: 'destructive' });
     } else {
       toast({ title: 'Resultado publicado e usuários notificados!' });
-      // Trigger WhatsApp notification for result
-      try {
-        const { data: session } = await supabase.auth.getSession();
-        const token = session?.session?.access_token;
-        fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp-send`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ type: 'result', data: { title: selectedPool.title, numbers: resultText.trim(), prize: prizeVal } }),
-        }).catch(console.error);
-      } catch {}
+      setMessage({ title: 'Resultado publicado! Avise o grupo', description: 'Confira o texto, abra o WhatsApp e escolha o grupo.', text: resultMessage(selectedPool.title, resultText.trim(), prizeVal) });
       setResultOpen(false);
       setResultText('');
       setPrizeAmount('');
@@ -594,8 +577,8 @@ const Admin = () => {
             </TabsTrigger>
             <TabsTrigger value="lotteries" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">Modalidades</TabsTrigger>
             <TabsTrigger value="pix-settings" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">PIX</TabsTrigger>
-            <TabsTrigger value="whatsapp" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
-              <MessageSquare className="mr-1 h-3 w-3 hidden sm:inline" />WhatsApp
+            <TabsTrigger value="messages" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
+              <MessageSquare className="mr-1 h-3 w-3 hidden sm:inline" />Mensagens
             </TabsTrigger>
           </TabsList>
 
@@ -650,6 +633,8 @@ const Admin = () => {
                         <Button variant="ghost" size="icon" className="ml-auto" aria-label={`Mais opções de ${pool.title}`}><MoreVertical className="h-5 w-5" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-56 border-border bg-card [&_[role=menuitem]]:min-h-10">
+                        {pool.status === 'open' && <DropdownMenuItem onSelect={() => announce(pool)}><MessageSquare className="mr-2 h-4 w-4" /> Divulgar no grupo</DropdownMenuItem>}
+                        {pool.status === 'drawn' && <DropdownMenuItem onSelect={() => setMessage({ title: 'Divulgar resultado', description: 'Confira o texto, abra o WhatsApp e escolha o grupo.', text: resultMessage(pool.title, String((pool.result as { numbers?: string } | null)?.numbers ?? ''), Number(pool.prize_amount) || 0) })}><MessageSquare className="mr-2 h-4 w-4" /> Divulgar resultado</DropdownMenuItem>}
                         <DropdownMenuItem onSelect={() => handleOpenEditDialog(pool)}><Pencil className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => handleDuplicatePool(pool)} disabled={formLoading}><Copy className="mr-2 h-4 w-4" /> Duplicar</DropdownMenuItem>
                         {pool.status === 'open' && <DropdownMenuItem onSelect={() => handleStatus(pool, 'closed', 'Vendas encerradas.')}><Lock className="mr-2 h-4 w-4" /> Encerrar vendas</DropdownMenuItem>}
@@ -676,7 +661,7 @@ const Admin = () => {
           </TabsContent>
 
           <TabsContent value="users">
-            <AdminUsers />
+            <AdminUsers onSend={setMessage} />
           </TabsContent>
 
           <TabsContent value="claims">
@@ -707,11 +692,13 @@ const Admin = () => {
             <AdminPix />
           </TabsContent>
 
-          <TabsContent value="whatsapp">
-            <AdminWhatsApp />
+          <TabsContent value="messages">
+            <AdminMessages openPools={pools.filter((p) => p.status === 'open').map((p) => ({ ...p, lottery: p.lottery_types?.name ?? 'Loteria' }))} onSend={setMessage} />
           </TabsContent>
         </Tabs>
       </div>
+
+      <SendMessageDialog message={message} onClose={() => setMessage(null)} />
 
       {/* Create Pool Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

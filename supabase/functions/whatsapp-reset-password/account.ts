@@ -44,7 +44,7 @@ export async function createAccount(db: any, guest: any, password: string): Prom
 }
 
 // deno-lint-ignore no-explicit-any
-export async function accountAction(db: any, body: any): Promise<Result | null> {
+export async function accountAction(db: any, body: any, req: Request): Promise<Result> {
   const findGuest = async () => {
     if (!/^[0-9a-f]{64}$/.test(String(body.guest_token ?? ""))) return null;
     const { data } = await db.from("guest_buyers").select("*").eq("token_hash", await sha256(body.guest_token)).maybeSingle();
@@ -75,5 +75,48 @@ export async function accountAction(db: any, body: any): Promise<Result | null> 
     }
     return { status: 200, body: { success: true, attached, session: s } };
   }
-  return null;
+  // O administrador gera um link de uso único e envia para o telefone do cadastro
+  if (body.action === "create_link") {
+    const jwt = req.headers.get("authorization")?.replace(/^Bearer /i, "") ?? "";
+    const { data: me } = await db.auth.getUser(jwt);
+    const isAdmin = async (id: string) => (await db.rpc("has_role", { _user_id: id, _role: "admin" })).data === true;
+    if (!me?.user || !(await isAdmin(me.user.id))) return no("Acesso negado", 403);
+    const target = String(body.user_id ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(target)) return no("Pessoa não encontrada.", 404);
+    if (target !== me.user.id && (await isAdmin(target))) return no("Não é possível trocar a senha de outro administrador.", 403);
+    const { data: p } = await db.from("profiles").select("user_id").eq("user_id", target).maybeSingle();
+    if (!p) {
+      const { data: g } = await db.from("guest_buyers").select("id").eq("id", target).is("claimed_by", null).maybeSingle();
+      if (!g || !(await paid(db, g.id))) return no("Pessoa não encontrada.", 404);
+    }
+    const token = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    await db.from("password_links").update({ used_at: new Date().toISOString() }).eq("user_id", target).is("used_at", null);
+    const { error } = await db.from("password_links").insert({ token_hash: await sha256(token), user_id: target, created_by: me.user.id });
+    if (error) throw error;
+    return { status: 200, body: { success: true, token } };
+  }
+  if (body.action === "use_link") {
+    if (String(body.password ?? "").length < 6) return no("A senha deve ter pelo menos 6 caracteres.");
+    const hash = await sha256(String(body.token ?? ""));
+    // marca como usado antes de trocar a senha: dois toques não usam o mesmo link duas vezes
+    const { data: link } = await db.from("password_links").update({ used_at: new Date().toISOString() })
+      .eq("token_hash", hash).is("used_at", null).gt("expires_at", new Date().toISOString()).select("user_id").maybeSingle();
+    if (!link) return no("Este link já foi usado ou venceu. Peça outro.", 410);
+    const release = () => db.from("password_links").update({ used_at: null }).eq("token_hash", hash);
+    const { data: guest } = await db.from("guest_buyers").select("*").eq("id", link.user_id).maybeSingle();
+    if (guest?.claimed_by) return no("Você já criou sua senha. Entre com o seu CPF.", 409);
+    if (guest) {
+      const r = await createAccount(db, guest, body.password);
+      if (r.status !== 200) { if (r.status >= 500) await release(); return r; }
+      // o link foi para o telefone da compra: traz também as outras compras do mesmo CPF e telefone
+      const { data: p } = await db.from("profiles").select("user_id").eq("cpf", guest.cpf).limit(1);
+      const { data: others } = await db.from("guest_buyers").select("id").eq("cpf", guest.cpf).eq("phone", guest.phone).is("claimed_by", null);
+      for (const o of p?.length ? others ?? [] : []) await db.rpc("attach_guest", { p_guest: o.id, p_user: p[0].user_id });
+      return r;
+    }
+    const { data: u, error } = await db.auth.admin.updateUserById(link.user_id, { password: body.password });
+    if (error) { console.error("updateUser", error.message); await release(); return no("Não foi possível salvar a senha agora. Tente de novo.", 500); }
+    return { status: 200, body: { success: true, session: u.user?.email ? await session(u.user.email, body.password) : null } };
+  }
+  return no("Atualize a página e tente de novo.");
 }

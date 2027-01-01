@@ -285,7 +285,7 @@ const PoolPage = () => {
         {step === 'review' && (
           <section className="space-y-2 rounded-2xl border border-border bg-card p-6 text-center">
             <h2 className="font-display text-xl font-bold text-foreground">Pagamento em análise</h2>
-            <p className="text-muted-foreground">Recebemos seu PIX, mas as cotas não puderam ser registradas automaticamente. Não pague de novo: vamos falar com você pelo WhatsApp informado.</p>
+            <p className="text-muted-foreground">Recebemos seu PIX, mas as cotas não puderam ser registradas automaticamente. Não pague de novo: vamos falar com você pelo telefone informado.</p>
           </section>
         )}
       </main>

@@ -206,6 +206,21 @@ export type Database = {
         }
         Relationships: []
       }
+      site_settings: {
+        Row: {
+          id: boolean
+          support_phone: string
+        }
+        Insert: {
+          id?: boolean
+          support_phone?: string
+        }
+        Update: {
+          id?: boolean
+          support_phone?: string
+        }
+        Relationships: []
+      }
       lottery_types: {
         Row: {
           active: boolean | null
