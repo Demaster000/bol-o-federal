@@ -35,15 +35,15 @@ const NewPassword = () => {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="mx-auto max-w-md px-4 py-10">
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+        <section className="space-y-4 rounded-2xl bg-card p-5">
           <h1 className="font-display text-2xl font-bold text-foreground">{valid ? 'Escolha sua senha' : 'Link incompleto'}</h1>
           {valid ? (
             <form onSubmit={submit} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="new-password">Nova senha</Label>
-                <Input id="new-password" type={show ? 'text' : 'password'} autoComplete="new-password" className="h-12 bg-muted text-base" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} />
+                <Input id="new-password" type={show ? 'text' : 'password'} autoComplete="new-password" className="h-12 text-base" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} />
                 <button type="button" onClick={() => setShow(!show)} className="min-h-10 text-sm font-medium text-primary underline underline-offset-4">{show ? 'Ocultar senha' : 'Mostrar senha'}</button>
-                {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+                {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
               </div>
               <Button type="submit" size="lg" disabled={busy} className="w-full bg-gradient-green font-semibold text-primary-foreground">{busy ? 'Salvando...' : 'Salvar e entrar'}</Button>
             </form>

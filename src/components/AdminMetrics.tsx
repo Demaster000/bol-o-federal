@@ -63,14 +63,14 @@ const AdminMetrics = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: 'Receita Total', value: `${brl(stats.revenue)}`, icon: DollarSign, color: 'text-primary' },
-          { label: 'Participantes', value: stats.participants.toString(), icon: Users, color: 'text-secondary' },
+          { label: 'Participantes', value: stats.participants.toString(), icon: Users, color: 'text-warning' },
           { label: 'Ticket Médio', value: `${brl(stats.avgTicket)}`, icon: TrendingUp, color: 'text-accent-foreground' },
           { label: 'Total de Bolões', value: stats.totalPools.toString(), icon: Ticket, color: 'text-primary' },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-border bg-card p-3 sm:p-4">
+          <div key={s.label} className="rounded-2xl bg-card p-3 sm:p-4">
             <div className="flex items-center gap-2 mb-1">
               <s.icon className={`h-4 w-4 ${s.color}`} />
-              <span className="text-[10px] sm:text-xs text-muted-foreground">{s.label}</span>
+              <span className="text-xs sm:text-xs text-muted-foreground">{s.label}</span>
             </div>
             <p className="font-display font-bold text-base sm:text-lg text-foreground">{s.value}</p>
           </div>
@@ -79,7 +79,7 @@ const AdminMetrics = () => {
 
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="rounded-2xl bg-card p-4">
           <h3 className="font-display font-bold text-sm text-foreground mb-4">Receita (últimos 14 dias)</h3>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
@@ -97,7 +97,7 @@ const AdminMetrics = () => {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="rounded-2xl bg-card p-4">
           <h3 className="font-display font-bold text-sm text-foreground mb-4">Receita por Modalidade</h3>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">

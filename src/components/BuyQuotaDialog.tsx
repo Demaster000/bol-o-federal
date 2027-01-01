@@ -265,8 +265,8 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
       <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose(); }}>
         <DialogContent className="bg-card border-border w-[95vw] max-w-lg p-4 sm:p-6">
           <div className="text-center py-8 space-y-4">
-            <div className="mx-auto w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center">
-              <Check className="h-8 w-8 text-green-400" />
+            <div className="mx-auto w-16 h-16 rounded-full bg-accent flex items-center justify-center">
+              <Check className="h-8 w-8 text-primary" />
             </div>
             <h2 className="font-display text-xl font-bold text-foreground">Pagamento Confirmado!</h2>
             <p className="text-muted-foreground">{quantity === 1 ? 'Sua cota foi registrada' : `Suas ${quantity} cotas foram registradas`} com sucesso.</p>
@@ -299,8 +299,8 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
       <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose(); }}>
         <DialogContent className="bg-card border-border w-[95vw] max-w-lg p-4 sm:p-6">
           <div className="text-center py-8 space-y-4">
-            <div className="mx-auto w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center">
-              <Clock className="h-8 w-8 text-red-400" />
+            <div className="mx-auto w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
+              <Clock className="h-8 w-8 text-destructive" />
             </div>
             <h2 className="font-display text-xl font-bold text-foreground">PIX Expirado</h2>
             <p className="text-muted-foreground">O tempo para pagamento expirou. Gere um novo QR Code.</p>
@@ -400,7 +400,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
             <Label htmlFor="quota-quantity" className="text-sm">Quantas cotas?</Label>
             <div className="mt-2 flex items-center gap-2">
               <Button variant="outline" size="icon" className="h-12 w-12" aria-label="Menos uma cota" onClick={() => changeQuantity(quantity - 1)} disabled={quantity <= 1}><Minus className="h-5 w-5" /></Button>
-              <Input id="quota-quantity" inputMode="numeric" value={quantity} onFocus={(e) => e.target.select()} onChange={(e) => changeQuantity(parseInt(e.target.value.replace(/\D/g, '')))} className="h-12 w-20 bg-muted text-center text-lg font-bold" />
+              <Input id="quota-quantity" inputMode="numeric" value={quantity} onFocus={(e) => e.target.select()} onChange={(e) => changeQuantity(parseInt(e.target.value.replace(/\D/g, '')))} className="h-12 w-20 text-center text-lg font-bold" />
               <Button variant="outline" size="icon" className="h-12 w-12" aria-label="Mais uma cota" onClick={() => changeQuantity(quantity + 1)} disabled={quantity >= maxQuantity}><Plus className="h-5 w-5" /></Button>
               {maxQuantity > 5 && <Button variant="outline" className="h-12" onClick={() => changeQuantity(quantity + 5)}>+5</Button>}
             </div>
@@ -408,11 +408,11 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
           </div>
 
           <div className="space-y-3">
-            <div className="space-y-1.5"><Label htmlFor="buyer-name">Nome completo</Label><Input id="buyer-name" autoComplete="name" disabled={loadingBuyer} className="h-12 bg-muted text-base" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label htmlFor="buyer-name">Nome completo</Label><Input id="buyer-name" autoComplete="name" disabled={loadingBuyer} className="h-12 text-base" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} /></div>
             <div className="space-y-1.5">
               <Label htmlFor="buyer-cpf">CPF</Label>
-              <Input id="buyer-cpf" inputMode="numeric" placeholder="000.000.000-00" disabled={loadingBuyer} className="h-12 bg-muted text-base" value={buyer.cpf} onChange={(e) => setBuyer({ ...buyer, cpf: maskCpf(e.target.value) })} />
-              {cpfDigits.length === 11 && !validCpf(buyer.cpf) && <p className="text-sm text-red-400" role="alert">CPF inválido. Confira os números.</p>}
+              <Input id="buyer-cpf" inputMode="numeric" placeholder="000.000.000-00" disabled={loadingBuyer} className="h-12 text-base" value={buyer.cpf} onChange={(e) => setBuyer({ ...buyer, cpf: maskCpf(e.target.value) })} />
+              {cpfDigits.length === 11 && !validCpf(buyer.cpf) && <p className="text-sm text-destructive" role="alert">CPF inválido. Confira os números.</p>}
             </div>
           </div>
 

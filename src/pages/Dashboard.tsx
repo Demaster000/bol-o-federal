@@ -1,17 +1,20 @@
 import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import Header from '@/components/Header';
 import { Tables } from '@/integrations/supabase/types';
-import { Ticket, Calendar, Trophy, Gift, Bell } from 'lucide-react';
+import { Bell, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ClaimPrizeDialog from '@/components/ClaimPrizeDialog';
 import ReferralSection from '@/components/ReferralSection';
 import PoolGames from '@/components/PoolGames';
 import BuyQuotaDialog, { type PendingPix } from '@/components/BuyQuotaDialog';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import Balls from '@/components/Balls';
+import Footer from '@/components/Footer';
+import PageTitle from '@/components/PageTitle';
+import { lotteryColor } from '@/lib/lottery';
 
 type PurchaseWithPool = Tables<'pool_purchases'> & {
   pools: (Tables<'pools'> & { lottery_types: Tables<'lottery_types'> | null }) | null;
@@ -20,7 +23,7 @@ type PurchaseWithPool = Tables<'pool_purchases'> & {
 type PendingPurchase = PendingPix & { pools: PurchaseWithPool['pools'] };
 
 const Dashboard = () => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [purchases, setPurchases] = useState<PurchaseWithPool[]>([]);
   const [claimedPurchases, setClaimedPurchases] = useState<Map<string, { status: string; reason?: string }>>(new Map());
   const [pending, setPending] = useState<PendingPurchase[]>([]);
@@ -152,19 +155,6 @@ const Dashboard = () => {
     return () => { supabase.removeChannel(channel); };
   }, [user]);
 
-  const LOTTERY_COLORS: Record<string, string> = {
-    'Mega-Sena': 'from-[#209869] to-[#1a7a54]',
-    'Lotofácil': 'from-[#930089] to-[#6d0066]',
-    'Quina': 'from-[#260085] to-[#1a005c]',
-    'Lotomania': 'from-[#F78100] to-[#c56800]',
-    'Dupla Sena': 'from-[#A61324] to-[#7d0e1b]',
-    'Timemania': 'from-[#00c437] to-[#009a2b]',
-    'Dia de Sorte': 'from-[#CB8833] to-[#a16c28]',
-    'Super Sete': 'from-[#A0CF1B] to-[#7fa316]',
-    '+Milionária': 'from-[#002561] to-[#001a45]',
-    'Federal': 'from-[#00838F] to-[#006570]',
-  };
-
   const statusLabel: Record<string, string> = {
     open: 'Aberto',
     closed: 'Fechado',
@@ -183,201 +173,139 @@ const Dashboard = () => {
     return (Number(pool.prize_amount) * 0.9) / pool.sold_quotas;
   };
 
+  const isDone = (p: PurchaseWithPool) => p.pools?.status === 'drawn' || p.pools?.status === 'paid';
+  const running = purchases.filter((p) => !isDone(p));
+  const finished = purchases.filter(isDone);
+  const nextDraw = running.map((p) => p.pools?.draw_date).filter((d): d is string => !!d && new Date(d).getTime() > Date.now()).sort()[0];
+  const toReceive = finished.reduce((sum, p) => {
+    const status = claimedPurchases.get(p.id)?.status;
+    return status === 'paid' ? sum : sum + calcPrizePerQuota(p.pools, p.quantity);
+  }, 0);
+  const activeQuotas = running.reduce((sum, p) => sum + p.quantity, 0);
+  const firstName = String(user?.user_metadata?.full_name ?? '').trim().split(/\s+/)[0];
+  const unread = notifications.filter((n) => !n.read);
+
+  const card = (p: PurchaseWithPool) => {
+    const lotteryName = p.pools?.lottery_types?.name ?? '';
+    const color = lotteryColor(lotteryName);
+    const drawn = isDone(p);
+    const numbers = (p.pools?.result as { numbers?: string } | null)?.numbers;
+    const prize = calcPrizePerQuota(p.pools, p.quantity);
+    const estimate = calcEstimatePerQuota(p.pools);
+    const claim = claimedPurchases.get(p.id);
+    const claimed = !!claim && claim.status !== 'rejected';
+
+    return (
+      <li key={p.id} className="ticket flex flex-col">
+        <div className="ticket-top flex flex-1 flex-col overflow-hidden rounded-t-2xl bg-card">
+          <p className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold text-white" style={{ background: color }}>
+            {lotteryName}<span className="rounded-full bg-black/25 px-2.5 py-0.5">{statusLabel[p.pools?.status ?? 'open']}</span>
+          </p>
+          <div className="flex flex-1 flex-col gap-3 p-4">
+            <div>
+              <h3 className="text-lg font-bold leading-snug text-foreground">{p.pools?.title}</h3>
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><Calendar className="h-4 w-4" /> {p.pools?.draw_date ? `Sorteio em ${new Date(p.pools.draw_date).toLocaleDateString('pt-BR')}` : 'Sorteio com data a definir'}</p>
+            </div>
+
+            {drawn && numbers && <Balls numbers={numbers} color={color} />}
+
+            {!drawn && estimate > 0 && (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Se o prêmio estimado sair, você receberia <strong className="text-foreground">{brl(estimate * p.quantity)}</strong> com as cotas vendidas até agora. O valor diminui conforme mais cotas são vendidas.
+              </p>
+            )}
+
+            {drawn && prize > 0 && (
+              <div className="rounded-xl bg-secondary p-4 text-secondary-foreground">
+                <p className="text-sm font-semibold">Seu prêmio<span className="block font-display text-3xl font-extrabold leading-tight">{brl(prize)}</span></p>
+                {claimed ? (
+                  <p className="mt-2 text-sm font-semibold">
+                    {claim.status === 'paid' ? 'Pago' : claim.status === 'in_progress' ? 'Pagamento em andamento' : 'Pedido enviado. Aguarde o pagamento.'}
+                  </p>
+                ) : (
+                  <>
+                    {claim?.status === 'rejected' && (
+                      <p className="mt-2 rounded-lg bg-card p-2.5 text-sm text-destructive"><strong className="block">Pedido recusado</strong>{claim.reason}</p>
+                    )}
+                    <Button
+                      size="lg"
+                      className="mt-3 w-full bg-mata font-bold text-white hover:bg-mata/90"
+                      onClick={() => setClaimDialog({ open: true, purchaseId: p.id, poolId: p.pool_id, poolTitle: p.pools?.title ?? '', lotteryName, concurso: p.pools?.title ?? '', amount: prize })}
+                    >
+                      {claim?.status === 'rejected' ? 'Pedir de novo' : 'Receber prêmio'}
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+            {drawn && prize <= 0 && <p className="text-sm text-muted-foreground">Este bolão não foi premiado.</p>}
+
+            {p.pools && <div className="mt-auto"><PoolGames pool={p.pools} lotteryName={lotteryName} /></div>}
+          </div>
+          <div className="perforation" />
+        </div>
+        <div className="ticket-stub flex items-end justify-between rounded-b-2xl bg-card p-4">
+          <p className="font-display text-xl font-extrabold text-foreground">{p.quantity} {p.quantity === 1 ? 'cota' : 'cotas'}</p>
+          <p className="text-sm text-muted-foreground">{Number(p.total_paid) > 0 ? `Pago ${brl(p.total_paid)}` : 'Cota grátis'}</p>
+        </div>
+      </li>
+    );
+  };
+
+  if (!authLoading && !user) return <Navigate to="/login" replace />;
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col">
       <Header />
-      <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-10">
-        {notifications.length > 0 && (
-          <div className="mb-6 space-y-2">
-            {notifications.filter(n => !n.read).map(n => (
-              <motion.div
-                key={n.id}
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 p-3"
-              >
-                <Bell className="h-4 w-4 text-primary shrink-0" />
-                <p className="text-sm text-foreground">{n.message}</p>
-              </motion.div>
+      <PageTitle wide title={firstName ? `Olá, ${firstName}` : 'Meus bolões'} text={firstName ? 'Aqui estão seus bolões.' : undefined}>
+        {!loading && purchases.length > 0 && (
+          <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-4">
+            {toReceive > 0 && <div><dt className="text-sm text-white/85">Prêmios a receber</dt><dd className="font-display text-3xl font-extrabold text-secondary">{brl(toReceive)}</dd></div>}
+            <div><dt className="text-sm text-white/85">Cotas em jogo</dt><dd className="font-display text-3xl font-extrabold">{activeQuotas}</dd></div>
+            <div><dt className="text-sm text-white/85">Próximo sorteio</dt><dd className="font-display text-3xl font-extrabold">{nextDraw ? new Date(nextDraw).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'A definir'}</dd></div>
+          </dl>
+        )}
+      </PageTitle>
+
+      <main className="container mx-auto w-full flex-1 space-y-8 px-4 py-6 md:py-10">
+        {(unread.length > 0 || pending.length > 0) && (
+          <div className="space-y-3">
+            {pending.map((p) => (
+              <section key={p.id} aria-label="PIX em aberto" className="flex items-center justify-between gap-4 rounded-2xl bg-secondary p-4 text-secondary-foreground">
+                <p className="min-w-0">
+                  <strong className="block">PIX em aberto: {brl(p.total_amount)}</strong>
+                  <span className="block truncate text-sm">{p.quantity} {p.quantity === 1 ? 'cota' : 'cotas'} em {p.pools?.title}</span>
+                  <span className="block text-sm">Pague até {new Date(p.expires_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+                </p>
+                <Button size="lg" onClick={() => setResume(p)} className="shrink-0 bg-mata font-bold text-white hover:bg-mata/90">Pagar</Button>
+              </section>
+            ))}
+            {unread.map((n) => (
+              <p key={n.id} className="flex items-start gap-3 rounded-2xl bg-accent p-4 text-accent-foreground"><Bell className="mt-0.5 h-5 w-5 shrink-0" /> {n.message}</p>
             ))}
           </div>
         )}
-
-        {pending.length > 0 && (
-          <section className="mb-6 space-y-2" aria-label="Pagamentos pendentes">
-            {pending.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-secondary/50 bg-secondary/10 p-4">
-                <p className="min-w-0 text-sm text-foreground">
-                  <strong className="block truncate">{p.pools?.title}</strong>
-                  {p.quantity} {p.quantity === 1 ? 'cota' : 'cotas'} • {brl(p.total_amount)} • pague até {new Date(p.expires_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                </p>
-                <Button onClick={() => setResume(p)} className="shrink-0 bg-gradient-green text-primary-foreground">Pagar</Button>
-              </div>
-            ))}
-          </section>
-        )}
-
-        <h1 className="mb-5 font-display text-2xl font-bold text-foreground sm:text-3xl">
-          Meus <span className="text-gradient-gold">Bolões</span>
-        </h1>
 
         {loading ? (
-          <div className="h-48 animate-pulse rounded-xl bg-card" aria-label="Carregando" />
-        ) : purchases.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {purchases.map((p, i) => {
-              const lotteryName = p.pools?.lottery_types?.name ?? '';
-              const gradient = LOTTERY_COLORS[lotteryName] || 'from-primary to-primary/80';
-              const isDrawn = p.pools?.status === 'drawn' || p.pools?.status === 'paid';
-              const isOpen = p.pools?.status === 'open';
-              const isUnlimited = p.pools?.unlimited_quotas ?? false;
-              const prizeForUser = calcPrizePerQuota(p.pools, p.quantity);
-              const estimatePerQuota = calcEstimatePerQuota(p.pools);
-              const alreadyClaimed = claimedPurchases.has(p.id);
-              const claimData = claimedPurchases.get(p.id);
-              const claimStatus = claimData?.status;
-              const rejectionReason = claimData?.reason;
-
-              return (
-                <motion.div
-                  key={p.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                  className="rounded-xl border border-border bg-card overflow-hidden"
-                >
-                  <div className={`bg-gradient-to-r ${gradient} px-4 py-2 flex items-center justify-between`}>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-primary-foreground/90">
-                        {lotteryName}
-                      </span>
-                      {isUnlimited && (
-                        <span className="bg-white/20 text-[10px] px-2 py-0.5 rounded-full text-white font-bold">
-                          ILIMITADO
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-xs bg-background/20 px-2 py-0.5 rounded-full text-primary-foreground/80">
-                      {statusLabel[p.pools?.status ?? 'open']}
-                    </span>
-                  </div>
-                  <div className="p-4 space-y-3">
-                    <div className="flex flex-col gap-1">
-                      <h3 className="font-display font-bold text-foreground">{p.pools?.title}</h3>
-                      {isUnlimited && isOpen && (
-                        <span className="bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded border border-primary/20 w-fit">
-                          MAIS CHANCES DE GANHARMOS
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1.5">
-                        <Ticket className="h-3.5 w-3.5" />
-                        {p.quantity} {p.quantity === 1 ? 'cota' : 'cotas'}
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {p.pools?.draw_date
-                          ? new Date(p.pools.draw_date).toLocaleDateString('pt-BR')
-                          : 'A definir'}
-                      </span>
-                    </div>
-
-                    {isOpen && estimatePerQuota > 0 && (
-                      <p className="text-sm text-muted-foreground">
-                        Se o prêmio estimado sair, suas cotas receberiam <strong className="text-foreground">{brl(estimatePerQuota * p.quantity)}</strong> com as cotas vendidas até agora. O valor diminui conforme mais cotas são vendidas.
-                      </p>
-                    )}
-
-                    {isDrawn && p.pools?.result && (
-                      <div className="rounded-lg bg-primary/10 border border-primary/20 p-3 space-y-1">
-                        <p className="text-xs text-muted-foreground">Números sorteados</p>
-                        <p className="text-sm font-semibold text-foreground">
-                          {(p.pools.result as any).numbers}
-                        </p>
-                      </div>
-                    )}
-
-                    {p.pools && <PoolGames pool={p.pools} lotteryName={lotteryName} />}
-
-                    <div className="pt-2 border-t border-border">
-                      <span className="text-xs text-muted-foreground">Total pago</span>
-                      <p className="font-display font-bold text-foreground">{brl(p.total_paid)}</p>
-                    </div>
-
-                    {isDrawn && prizeForUser > 0 && (
-                      <div className="rounded-lg bg-accent/20 border border-accent/30 p-3">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <Gift className="h-4 w-4 text-primary" />
-                          <span className="text-xs text-muted-foreground">Seu prêmio</span>
-                        </div>
-                        <p className="font-display font-bold text-lg text-gradient-gold">
-                          {brl(prizeForUser)}
-                        </p>
-                        {alreadyClaimed && claimStatus !== 'rejected' ? (
-                          <div className="space-y-1 mt-1">
-                            <p className="text-xs text-primary">✓ Solicitação de recebimento enviada</p>
-                            <p className="text-xs text-muted-foreground">
-                              Status: <span className={`font-semibold ${
-                                claimStatus === 'paid' ? 'text-green-400' :
-                                claimStatus === 'in_progress' ? 'text-blue-400' :
-                                'text-yellow-400'
-                              }`}>
-                                {claimStatus === 'paid' ? 'Pago' :
-                                 claimStatus === 'in_progress' ? 'Em processamento' :
-                                 'Pendente'}
-                              </span>
-                            </p>
-                          </div>
-                        ) : (
-                          <div className="space-y-2 mt-1">
-                            {claimStatus === 'rejected' && (
-                              <div className="rounded bg-red-500/10 border border-red-500/20 p-2">
-                                <p className="text-xs text-red-400 font-semibold">Solicitação recusada</p>
-                                {rejectionReason && (
-                                  <p className="text-[10px] text-red-400 leading-tight mt-1">
-                                    <span className="font-bold">Motivo:</span> {rejectionReason}
-                                  </p>
-                                )}
-                              </div>
-                            )}
-                            <Button
-                              size="sm"
-                              className="bg-gradient-green hover:opacity-90 text-primary-foreground w-full"
-                              onClick={() =>
-                                setClaimDialog({
-                                  open: true,
-                                  purchaseId: p.id,
-                                  poolId: p.pool_id,
-                                  poolTitle: p.pools?.title ?? '',
-                                  lotteryName,
-                                  concurso: p.pools?.title ?? '',
-                                  amount: prizeForUser,
-                                })
-                              }
-                            >
-                              <Gift className="mr-1.5 h-3.5 w-3.5" />
-                              {claimStatus === 'rejected' ? 'Solicitar Novamente' : 'Receber Prêmio'}
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </motion.div>
-              );
-            })}
+          <div className="h-64 animate-pulse rounded-2xl bg-card" aria-label="Carregando" />
+        ) : purchases.length === 0 ? (
+          <div className="rounded-2xl border-2 border-dashed border-border p-6">
+            <p className="font-display text-xl font-extrabold text-foreground">Você ainda não tem cotas</p>
+            <p className="mt-1 text-muted-foreground">Depois da compra, seus jogos e resultados aparecem aqui.</p>
+            <Button asChild size="lg" className="mt-4 font-bold"><Link to="/">Ver bolões abertos</Link></Button>
           </div>
         ) : (
-          <div className="rounded-xl border border-border bg-card p-12 text-center">
-            <Trophy className="mx-auto h-12 w-12 text-muted-foreground/40" />
-            <p className="mt-4 text-lg text-muted-foreground">Você ainda não participou de nenhum bolão.</p>
-            <Link to="/"><Button className="mt-5 bg-gradient-green text-primary-foreground">Ver bolões abertos</Button></Link>
-          </div>
+          [{ title: 'Em andamento', list: running }, { title: 'Encerrados', list: finished }].filter((g) => g.list.length > 0).map((g) => (
+            <section key={g.title}>
+              <h2 className="mb-4 text-2xl font-extrabold text-foreground">{g.title}</h2>
+              <ul className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">{g.list.map(card)}</ul>
+            </section>
+          ))
         )}
 
-        <div className="mt-8"><ReferralSection /></div>
-      </div>
+        <ReferralSection />
+      </main>
+      <Footer />
 
       <BuyQuotaDialog pool={resume?.pools ?? null} resume={resume} open={!!resume} onClose={() => { setResume(null); fetchData(); }} onSuccess={fetchData} />
 

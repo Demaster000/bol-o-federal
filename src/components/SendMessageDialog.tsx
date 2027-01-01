@@ -20,7 +20,7 @@ const SendMessageDialog = ({ message, onClose }: { message: OutgoingMessage | nu
           <DialogTitle className="font-display text-lg">{message?.title}</DialogTitle>
           <DialogDescription>{message?.description}</DialogDescription>
         </DialogHeader>
-        <Textarea aria-label="Texto da mensagem" className="min-h-56 bg-muted text-base" value={text} onChange={(e) => setText(e.target.value)} />
+        <Textarea aria-label="Texto da mensagem" className="min-h-56 text-base" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button asChild size="lg" className="bg-gradient-green text-primary-foreground hover:opacity-90 sm:flex-1">
             <a href={whatsappUrl(text, message?.phone)} target="_blank" rel="noopener noreferrer"><Send className="mr-2 h-4 w-4" /> Abrir o WhatsApp</a>

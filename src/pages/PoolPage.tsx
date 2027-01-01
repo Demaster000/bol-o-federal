@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import { lotteryColor } from '@/lib/lottery';
 import BuyQuotaDialog from '@/components/BuyQuotaDialog';
 import BuyTerms from '@/components/BuyTerms';
 import PoolGames from '@/components/PoolGames';
@@ -25,7 +27,7 @@ const MESSAGES: Record<string, string> = {
   'Sales closed': 'As vendas deste bolão já encerraram.',
   'Pool unavailable': 'Este bolão não está mais aberto.',
 };
-const PRIMARY = 'w-full bg-gradient-green font-display font-semibold text-primary-foreground hover:opacity-90';
+const PRIMARY = 'w-full font-bold';
 
 /** Página de um bolão: o link que vai para o grupo. Compra sem conta, paga e só depois cria a senha. */
 const PoolPage = () => {
@@ -171,53 +173,58 @@ const PoolPage = () => {
   const field = (name: 'name' | 'cpf' | 'phone', label: string, props: React.ComponentProps<typeof Input>, mask = (v: string) => v) => (
     <div className="space-y-1.5">
       <Label htmlFor={`buy-${name}`}>{label}</Label>
-      <Input id={`buy-${name}`} className="h-12 bg-muted text-base" value={form[name]} aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `err-${name}` : undefined}
+      <Input id={`buy-${name}`} className="h-12 text-base" value={form[name]} aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `err-${name}` : undefined}
         onChange={(e) => { const v = mask(e.target.value); setForm((f) => ({ ...f, [name]: v })); setErrors((x) => ({ ...x, [name]: '' })); }} {...props} />
-      {errors[name] && <p id={`err-${name}`} className="text-sm text-red-400">{errors[name]}</p>}
+      {errors[name] && <p id={`err-${name}`} className="text-sm text-destructive">{errors[name]}</p>}
     </div>
   );
   const passwordField = (label: string, auto: string) => (
     <div className="space-y-1.5">
       <Label htmlFor="buy-password">{label}</Label>
-      <Input id="buy-password" type="password" autoComplete={auto} className="h-12 bg-muted text-base" value={password} onChange={(e) => setPassword(e.target.value)} />
-      {errors.password && <p className="text-sm text-red-400" role="alert">{errors.password}</p>}
+      <Input id="buy-password" type="password" autoComplete={auto} className="h-12 text-base" value={password} onChange={(e) => setPassword(e.target.value)} />
+      {errors.password && <p className="text-sm text-destructive" role="alert">{errors.password}</p>}
     </div>
   );
   const quotas = (n: number) => `${n} ${n === 1 ? 'cota' : 'cotas'}`;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col">
       <Header />
-      <main ref={top} className="mx-auto max-w-lg scroll-mt-24 space-y-5 px-4 py-5">
-        <section>
-          <p className="text-sm font-medium text-muted-foreground">{lotteryName}</p>
-          <h1 className="font-display text-2xl font-bold leading-tight text-foreground">{pool.title}</h1>
+      <div ref={top} className="scroll-mt-16 text-white" style={{ background: lotteryColor(lotteryName) }}>
+        <div className={`mx-auto max-w-lg px-4 pt-5 ${step === 'form' ? 'pb-16' : 'pb-14'}`}>
+          <p className="font-semibold text-white/90">{lotteryName}</p>
+          <h1 className="text-2xl font-extrabold leading-tight">{pool.title}</h1>
           {step === 'form' && (
             <>
-              {Number(pool.prize_amount) > 0 && <p className="mt-2 text-sm text-muted-foreground">Prêmio estimado <span className="font-display text-xl font-bold text-gradient-gold">{formatPrize(Number(pool.prize_amount))}</span></p>}
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
-                <Clock className="h-4 w-4" />
-                {closed ? (left === 0 ? 'Todas as cotas foram vendidas' : 'Vendas encerradas') : deadline ? `Compre até ${new Date(deadline).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}` : 'Sorteio com data a definir'}
-                {!closed && !pool.unlimited_quotas && ` • ${left} ${left === 1 ? 'cota disponível' : 'cotas disponíveis'}`}
+              {Number(pool.prize_amount) > 0 && <p className="mt-3 text-sm text-white/90">Prêmio estimado <span className="block font-display text-4xl font-extrabold leading-tight text-white">{formatPrize(Number(pool.prize_amount))}</span></p>}
+              <p className="mt-2 flex items-start gap-1.5 text-sm text-white/90">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {closed ? (left === 0 ? 'Todas as cotas foram vendidas' : 'Vendas encerradas') : deadline ? `Compre até ${new Date(deadline).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace('.,', ',')}` : 'Sorteio com data a definir'}
+                  {!closed && !pool.unlimited_quotas && <span className="block">{left} {left === 1 ? 'cota disponível' : 'cotas disponíveis'}</span>}
+                </span>
               </p>
-              <div className="mt-2"><PoolGames pool={pool} lotteryName={lotteryName} /></div>
             </>
           )}
-        </section>
-
-        {step === 'form' && closed && <Link to="/" className="block"><Button size="lg" className={PRIMARY}>Ver bolões abertos</Button></Link>}
+        </div>
+      </div>
+      <main className="mx-auto -mt-10 w-full max-w-lg flex-1 space-y-4 px-4 pb-10">
+        {step === 'form' && closed && <div className="rounded-2xl bg-card p-4 shadow-md shadow-mata/10"><p className="mb-4 font-semibold text-foreground">Este bolão não aceita mais compras.</p><Link to="/"><Button size="lg" className={PRIMARY}>Ver bolões abertos</Button></Link></div>}
 
         {step === 'form' && !closed && user && (
-          <Button size="lg" className={PRIMARY} onClick={() => setDialogOpen(true)}>Comprar cota por {brl(pool.price_per_quota)}</Button>
+          <div className="rounded-2xl bg-card p-4 shadow-md shadow-mata/10">
+            <p className="mb-4 text-muted-foreground">Cota <span className="block font-display text-3xl font-extrabold leading-tight text-foreground">{brl(pool.price_per_quota)}</span></p>
+            <Button size="lg" className={PRIMARY} onClick={() => setDialogOpen(true)}>Comprar cota</Button>
+          </div>
         )}
 
         {step === 'form' && !closed && !user && (
-          <form onSubmit={pay} noValidate className="space-y-5 rounded-2xl border border-border bg-card p-4">
+          <form onSubmit={pay} noValidate className="space-y-5 rounded-2xl bg-card p-4 shadow-md shadow-mata/10">
             <div>
               <Label htmlFor="buy-quantity">Quantas cotas? <span className="font-normal text-muted-foreground">{brl(pool.price_per_quota)} cada</span></Label>
               <div className="mt-2 flex items-center gap-2">
                 <Button type="button" variant="outline" size="icon" className="h-12 w-12" aria-label="Menos uma cota" disabled={form.quantity <= 1} onClick={() => setQuantity(form.quantity - 1)}><Minus className="h-5 w-5" /></Button>
-                <Input id="buy-quantity" inputMode="numeric" className="h-12 w-20 bg-muted text-center text-lg font-bold" value={form.quantity} onFocus={(e) => e.target.select()} onChange={(e) => setQuantity(parseInt(onlyDigits(e.target.value)))} />
+                <Input id="buy-quantity" inputMode="numeric" className="h-12 w-20 text-center text-lg font-bold" value={form.quantity} onFocus={(e) => e.target.select()} onChange={(e) => setQuantity(parseInt(onlyDigits(e.target.value)))} />
                 <Button type="button" variant="outline" size="icon" className="h-12 w-12" aria-label="Mais uma cota" disabled={form.quantity >= max} onClick={() => setQuantity(form.quantity + 1)}><Plus className="h-5 w-5" /></Button>
                 <p className="ml-auto text-right font-display text-xl font-bold text-foreground" aria-live="polite">{brl(form.quantity * pool.price_per_quota)}</p>
               </div>
@@ -228,7 +235,7 @@ const PoolPage = () => {
             <p className="text-sm text-muted-foreground">O prêmio só é pago para uma chave PIX deste CPF.</p>
             <div>
               <BuyTerms accepted={form.accepted} onChange={(v) => { setForm((f) => ({ ...f, accepted: v })); setErrors((x) => ({ ...x, accepted: '' })); }} />
-              {errors.accepted && <p className="text-sm text-red-400">{errors.accepted}</p>}
+              {errors.accepted && <p className="text-sm text-destructive">{errors.accepted}</p>}
             </div>
             <Button type="submit" size="lg" disabled={busy} className={PRIMARY}>
               {busy ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Gerando PIX...</> : <><QrCode className="mr-2 h-5 w-5" /> Gerar PIX de {brl(form.quantity * pool.price_per_quota)}</>}
@@ -238,7 +245,7 @@ const PoolPage = () => {
         )}
 
         {step === 'pix' && order && (
-          <section className="space-y-4 rounded-2xl border border-border bg-card p-4 text-center">
+          <section className="space-y-4 rounded-2xl bg-card p-4 shadow-md shadow-mata/10 text-center">
             <p className="text-muted-foreground">{quotas(order.quantity)}<span className="block font-display text-3xl font-bold text-foreground">{brl(order.total)}</span></p>
             <p className="text-sm text-foreground">Cotas reservadas por <strong className="tabular-nums">{timeLeft}</strong></p>
             <Button size="lg" onClick={copy} className={PRIMARY}>{copied ? <Check className="mr-2 h-5 w-5" /> : <Copy className="mr-2 h-5 w-5" />}{copied ? 'Código copiado' : 'Copiar código PIX'}</Button>
@@ -249,7 +256,7 @@ const PoolPage = () => {
         )}
 
         {(step === 'password' || step === 'login') && order && (
-          <section className="space-y-5 rounded-2xl border border-border bg-card p-4">
+          <section className="space-y-5 rounded-2xl bg-card p-4 shadow-md shadow-mata/10">
             <div className="text-center">
               <CheckCircle2 className="mx-auto h-12 w-12 text-primary" />
               <h2 className="mt-2 font-display text-2xl font-bold text-foreground">{order.quantity === 1 ? 'Cota garantida!' : 'Cotas garantidas!'}</h2>
@@ -275,7 +282,7 @@ const PoolPage = () => {
         )}
 
         {step === 'expired' && (
-          <section className="space-y-4 rounded-2xl border border-border bg-card p-6 text-center">
+          <section className="space-y-4 rounded-2xl bg-card p-6 shadow-md shadow-mata/10 text-center">
             <h2 className="font-display text-xl font-bold text-foreground">O prazo do PIX acabou</h2>
             <p className="text-muted-foreground">Nada foi cobrado. Gere um PIX novo para reservar suas cotas.</p>
             <Button size="lg" className={PRIMARY} onClick={() => { setOrder(null); setStep('form'); loadPool(); }}>Tentar de novo</Button>
@@ -283,12 +290,14 @@ const PoolPage = () => {
         )}
 
         {step === 'review' && (
-          <section className="space-y-2 rounded-2xl border border-border bg-card p-6 text-center">
+          <section className="space-y-2 rounded-2xl bg-card p-6 shadow-md shadow-mata/10 text-center">
             <h2 className="font-display text-xl font-bold text-foreground">Pagamento em análise</h2>
             <p className="text-muted-foreground">Recebemos seu PIX, mas as cotas não puderam ser registradas automaticamente. Não pague de novo: vamos falar com você pelo telefone informado.</p>
           </section>
         )}
+        {step === 'form' && <div className="rounded-2xl bg-card px-4 py-1 empty:hidden"><PoolGames pool={pool} lotteryName={lotteryName} /></div>}
       </main>
+      <Footer />
       <BuyQuotaDialog pool={pool} open={dialogOpen} onClose={() => setDialogOpen(false)} onSuccess={loadPool} />
     </div>
   );

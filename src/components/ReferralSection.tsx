@@ -2,10 +2,9 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
-import { Copy, Check, Users, Gift, Share2 } from 'lucide-react';
+import { Copy, Check, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { motion } from 'framer-motion';
 
 const ReferralSection = () => {
   const { user } = useAuth();
@@ -72,71 +71,24 @@ const ReferralSection = () => {
   if (!referralCode) return null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="rounded-xl border border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10 p-4 sm:p-6 space-y-4"
-    >
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20">
-          <Gift className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <h2 className="font-display font-bold text-foreground text-lg">Programa de Indicação</h2>
-          <p className="text-xs text-muted-foreground">Indique amigos e ganhe cotas grátis!</p>
-        </div>
+    <section className="grid gap-5 rounded-2xl bg-card p-5 md:grid-cols-2 md:gap-10 md:p-8">
+      <div>
+        <h2 className="text-2xl font-extrabold text-foreground">Indique um amigo e ganhe uma cota</h2>
+        <p className="mt-2 leading-relaxed text-muted-foreground">Quando seu amigo criar a conta pelo seu link e comprar cotas, você ganha 1 cota grátis do mesmo sorteio.</p>
+        <dl className="mt-4 flex gap-10">
+          <div><dt className="text-sm text-muted-foreground">Amigos indicados</dt><dd className="font-display text-2xl font-extrabold text-foreground">{stats.total}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">Cotas ganhas</dt><dd className="font-display text-2xl font-extrabold text-primary">{stats.rewarded}</dd></div>
+        </dl>
       </div>
-
-      <div className="rounded-lg bg-card border border-border p-3 space-y-1">
-        <p className="text-sm text-muted-foreground">Como funciona:</p>
-        <p className="text-sm text-foreground">
-          Quando seu amigo se cadastrar pelo seu link e <strong>comprar cotas</strong>, 
-          você ganha <strong className="text-primary">1 cota grátis</strong> do mesmo sorteio!
-        </p>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-lg bg-card border border-border p-3 text-center">
-          <Users className="h-4 w-4 text-muted-foreground mx-auto mb-1" />
-          <p className="font-display font-bold text-lg text-foreground">{stats.total}</p>
-          <p className="text-[10px] text-muted-foreground">Indicados</p>
-        </div>
-        <div className="rounded-lg bg-card border border-border p-3 text-center">
-          <Gift className="h-4 w-4 text-primary mx-auto mb-1" />
-          <p className="font-display font-bold text-lg text-primary">{stats.rewarded}</p>
-          <p className="text-[10px] text-muted-foreground">Cotas ganhas</p>
-        </div>
-      </div>
-
-      {/* Link */}
-      <div className="space-y-2">
-        <p className="text-xs text-muted-foreground font-medium">Seu link de indicação:</p>
+      <div className="flex flex-col justify-center gap-3">
+        <label htmlFor="referral-link" className="text-sm font-semibold text-foreground">Seu link</label>
         <div className="flex gap-2">
-          <Input
-            readOnly
-            value={referralLink}
-            className="bg-muted text-xs font-mono"
-          />
-          <Button
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            onClick={handleCopy}
-          >
-            {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
-          </Button>
+          <Input id="referral-link" readOnly value={referralLink} className="h-12 text-sm" onFocus={(e) => e.target.select()} />
+          <Button variant="outline" size="icon" className="h-12 w-12 shrink-0" aria-label="Copiar link" onClick={handleCopy}>{copied ? <Check className="h-5 w-5 text-primary" /> : <Copy className="h-5 w-5" />}</Button>
         </div>
+        <Button size="lg" onClick={handleShare} className="font-bold"><Share2 className="h-5 w-5" /> Enviar para um amigo</Button>
       </div>
-
-      <Button
-        onClick={handleShare}
-        className="w-full bg-gradient-green hover:opacity-90 text-primary-foreground font-display font-semibold"
-      >
-        <Share2 className="mr-2 h-4 w-4" />
-        Compartilhar Link
-      </Button>
-    </motion.div>
+    </section>
   );
 };
 

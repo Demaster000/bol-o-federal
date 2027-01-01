@@ -1,6 +1,5 @@
 import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Tables } from '@/integrations/supabase/types';
@@ -26,6 +25,7 @@ import AdminUsers from '@/components/AdminUsers';
 import AdminSummary from '@/components/AdminSummary';
 import PoolGames from '@/components/PoolGames';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { lotteryColor } from '@/lib/lottery';
 import { gamesFromText, readGames } from '@/lib/games';
 import { Navigate } from 'react-router-dom';
 
@@ -468,7 +468,7 @@ const Admin = () => {
   };
 
   const statusColor: Record<string, string> = {
-    draft: 'bg-muted text-foreground', open: 'bg-primary/20 text-primary', closed: 'bg-secondary/20 text-secondary',
+    draft: 'bg-muted text-foreground', open: 'bg-primary text-primary-foreground', closed: 'bg-secondary text-secondary-foreground',
     drawn: 'bg-accent text-accent-foreground', paid: 'bg-muted text-muted-foreground',
   };
 
@@ -477,7 +477,7 @@ const Admin = () => {
               <div className="space-y-2">
                 <Label>Modalidade *</Label>
                 <Select value={form.lottery_type_id} onValueChange={(v) => setForm({ ...form, lottery_type_id: v })}>
-                  <SelectTrigger className="bg-muted">
+                  <SelectTrigger>
                     <SelectValue placeholder="Selecione a modalidade" />
                   </SelectTrigger>
                   <SelectContent>
@@ -489,25 +489,25 @@ const Admin = () => {
               </div>
               <div className="space-y-2">
                 <Label>Título *</Label>
-                <Input className="bg-muted" placeholder="Ex: Mega-Sena Concurso 2700" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                <Input placeholder="Ex: Mega-Sena Concurso 2700" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <Label>Descrição</Label>
-                <Textarea className="bg-muted" rows={5} placeholder="Detalhes do bolão..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                <Textarea rows={5} placeholder="Detalhes do bolão..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Valor por cota (R$) *</Label>
-                  <Input className="bg-muted" inputMode="decimal" placeholder="10,00" value={form.price_per_quota} onChange={(e) => setForm({ ...form, price_per_quota: e.target.value })} />
+                  <Input inputMode="decimal" placeholder="10,00" value={form.price_per_quota} onChange={(e) => setForm({ ...form, price_per_quota: e.target.value })} />
                 </div>
                 <div className="space-y-2">
                   <Label>Prêmio estimado (R$) *</Label>
-                  <Input className="bg-muted" inputMode="decimal" placeholder="130000000" value={form.prize_amount} onChange={(e) => setForm({ ...form, prize_amount: e.target.value })} />
+                  <Input inputMode="decimal" placeholder="130000000" value={form.prize_amount} onChange={(e) => setForm({ ...form, prize_amount: e.target.value })} />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label>Data do sorteio</Label>
-                <Input className="bg-muted" type="datetime-local" value={form.draw_date} onChange={(e) => setForm({ ...form, draw_date: e.target.value })} />
+                <Input type="datetime-local" value={form.draw_date} onChange={(e) => setForm({ ...form, draw_date: e.target.value })} />
               </div>
 
               <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/30">
@@ -525,7 +525,7 @@ const Admin = () => {
                 <div className="space-y-2">
                   <Label>Total de Cotas *</Label>
                   <Input 
-                    className="bg-muted" 
+                    
                     type="number" 
                     placeholder="100" 
                     value={form.total_quotas} 
@@ -535,49 +535,46 @@ const Admin = () => {
               )}
               <div className="space-y-2">
                 <Label htmlFor="pool-games">Jogos do bolão</Label>
-                <Textarea id="pool-games" className="bg-muted font-mono" rows={5} placeholder={'Um jogo por linha:\n04 12 23 31 45 59\n07 11 20 33 48 60'} value={form.games} onChange={(e) => setForm({ ...form, games: e.target.value })} />
+                <Textarea id="pool-games" className="font-mono" rows={5} placeholder={'Um jogo por linha:\n04 12 23 31 45 59\n07 11 20 33 48 60'} value={form.games} onChange={(e) => setForm({ ...form, games: e.target.value })} />
                 <p className="text-xs text-muted-foreground">
                   {gamesFromText(form.games)?.games.length ?? 0} jogos. Ficam visíveis no site, e os acertos são marcados quando você publica o resultado. Pode preencher depois.
                 </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="pool-receipt">Link do comprovante das apostas</Label>
-                <Input id="pool-receipt" className="bg-muted" inputMode="url" placeholder="https://..." value={form.receipt_url} onChange={(e) => setForm({ ...form, receipt_url: e.target.value })} />
+                <Input id="pool-receipt" inputMode="url" placeholder="https://..." value={form.receipt_url} onChange={(e) => setForm({ ...form, receipt_url: e.target.value })} />
                 <p className="text-xs text-muted-foreground">Foto ou PDF no Google Drive, por exemplo, com acesso para qualquer pessoa com o link. Qualquer visitante poderá abrir.</p>
               </div>
             </div>
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col">
       <Header />
-      <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-10">
-        <div className="flex items-center justify-between mb-6 sm:mb-8 gap-3">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
-            Painel <span className="text-gradient-gold">Admin</span>
-          </h1>
-          <Button onClick={() => { resetForm(); setCreateOpen(true); }} size="sm" className="bg-gradient-green hover:opacity-90 text-primary-foreground shrink-0">
-            <Plus className="mr-1 h-4 w-4" /> <span className="hidden sm:inline">Novo Bolão</span><span className="sm:hidden">Novo</span>
-          </Button>
+      <div className="on-mata bg-mata text-white">
+        <div className="container mx-auto flex items-center justify-between gap-3 px-4 pb-20 pt-5 md:pt-8">
+          <h1 className="text-[1.75rem] font-extrabold leading-tight md:text-4xl">Painel</h1>
+          <Button size="lg" onClick={() => { resetForm(); setCreateOpen(true); }} className="shrink-0 bg-secondary font-bold text-secondary-foreground hover:bg-secondary/90"><Plus className="h-5 w-5" /> Novo bolão</Button>
         </div>
-
+      </div>
+      <div className="container mx-auto -mt-14 w-full px-4 pb-10">
         <AdminSummary pools={pools} onOpen={setTab} />
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-4 sm:space-y-6">
-          <TabsList className="bg-muted grid grid-cols-4 sm:grid-cols-7 h-auto gap-1 p-1 overflow-x-auto">
-            <TabsTrigger value="pools" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">Bolões</TabsTrigger>
-            <TabsTrigger value="metrics" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
+          <TabsList className="grid h-auto grid-cols-4 gap-1 rounded-2xl bg-card p-1.5 md:grid-cols-7">
+            <TabsTrigger value="pools" className="min-h-11 rounded-xl px-1 text-[0.8rem] font-semibold sm:text-sm data-[state=active]:bg-mata data-[state=active]:text-white data-[state=active]:shadow-none">Bolões</TabsTrigger>
+            <TabsTrigger value="metrics" className="min-h-11 rounded-xl px-1 text-[0.8rem] font-semibold sm:text-sm data-[state=active]:bg-mata data-[state=active]:text-white data-[state=active]:shadow-none">
               <BarChart3 className="mr-1 h-3 w-3 hidden sm:inline" />Métricas
             </TabsTrigger>
-            <TabsTrigger value="users" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
+            <TabsTrigger value="users" className="min-h-11 rounded-xl px-1 text-[0.8rem] font-semibold sm:text-sm data-[state=active]:bg-mata data-[state=active]:text-white data-[state=active]:shadow-none">
               <Users className="mr-1 h-3 w-3 hidden sm:inline" />Usuários
             </TabsTrigger>
-            <TabsTrigger value="claims" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
+            <TabsTrigger value="claims" className="min-h-11 rounded-xl px-1 text-[0.8rem] font-semibold sm:text-sm data-[state=active]:bg-mata data-[state=active]:text-white data-[state=active]:shadow-none">
               <DollarSign className="mr-1 h-3 w-3 hidden sm:inline" />Pagamentos
             </TabsTrigger>
-            <TabsTrigger value="lotteries" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">Modalidades</TabsTrigger>
-            <TabsTrigger value="pix-settings" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">PIX</TabsTrigger>
-            <TabsTrigger value="messages" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
+            <TabsTrigger value="lotteries" className="min-h-11 rounded-xl px-1 text-[0.8rem] font-semibold sm:text-sm data-[state=active]:bg-mata data-[state=active]:text-white data-[state=active]:shadow-none">Modalidades</TabsTrigger>
+            <TabsTrigger value="pix-settings" className="min-h-11 rounded-xl px-1 text-[0.8rem] font-semibold sm:text-sm data-[state=active]:bg-mata data-[state=active]:text-white data-[state=active]:shadow-none">PIX</TabsTrigger>
+            <TabsTrigger value="messages" className="min-h-11 rounded-xl px-1 text-[0.8rem] font-semibold sm:text-sm data-[state=active]:bg-mata data-[state=active]:text-white data-[state=active]:shadow-none">
               <MessageSquare className="mr-1 h-3 w-3 hidden sm:inline" />Mensagens
             </TabsTrigger>
           </TabsList>
@@ -585,21 +582,19 @@ const Admin = () => {
           <TabsContent value="pools">
             <div className="space-y-4">
               {pools.map((pool, i) => (
-                <motion.div
+                <div
                   key={pool.id}
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.03 }}
-                  className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-3"
+                  className="space-y-3 rounded-2xl border-l-8 bg-card p-4 sm:p-5"
+                  style={{ borderLeftColor: lotteryColor(pool.lottery_types?.name) }}
                 >
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-display font-bold text-foreground text-sm sm:text-base">{pool.title}</h3>
-                      <span className={`text-[10px] sm:text-xs px-2 py-0.5 rounded-full ${statusColor[pool.status ?? 'open']}`}>
+                      <h3 className="text-lg font-bold leading-snug text-foreground">{pool.title}</h3>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusColor[pool.status ?? 'open']}`}>
                         {statusLabel[pool.status ?? 'open']}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       {pool.lottery_types?.name} • {brl(pool.price_per_quota)}/cota •{' '}
                       {pool.sold_quotas ?? 0} vendidas
                       {pool.prize_amount ? ` • Prêmio: ${brl(Number(pool.prize_amount))}` : ''}
@@ -640,16 +635,16 @@ const Admin = () => {
                         {pool.status === 'open' && <DropdownMenuItem onSelect={() => handleStatus(pool, 'closed', 'Vendas encerradas.')}><Lock className="mr-2 h-4 w-4" /> Encerrar vendas</DropdownMenuItem>}
                         {pool.status === 'closed' && <DropdownMenuItem onSelect={() => handleStatus(pool, 'open', 'Vendas reabertas.')}><LockOpen className="mr-2 h-4 w-4" /> Reabrir vendas</DropdownMenuItem>}
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={() => handleDeletePool(pool)} disabled={formLoading || (pool.sold_quotas ?? 0) > 0} className="text-red-400 focus:text-red-300">
+                        <DropdownMenuItem onSelect={() => handleDeletePool(pool)} disabled={formLoading || (pool.sold_quotas ?? 0) > 0} className="text-destructive focus:text-destructive">
                           <Trash2 className="mr-2 h-4 w-4" /> {(pool.sold_quotas ?? 0) > 0 ? 'Tem vendas: não pode excluir' : 'Excluir'}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                </motion.div>
+                </div>
               ))}
               {pools.length === 0 && (
-                <div className="rounded-xl border border-border bg-card p-12 text-center">
+                <div className="rounded-2xl bg-card p-12 text-center">
                   <p className="text-muted-foreground">Nenhum bolão criado ainda.</p>
                 </div>
               )}
@@ -671,7 +666,7 @@ const Admin = () => {
           <TabsContent value="lotteries">
             <div className="grid gap-3">
               {lotteryTypes.map((lt) => (
-                <div key={lt.id} className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
+                <div key={lt.id} className="flex items-center justify-between rounded-2xl bg-card p-4">
                   <div className="flex items-center gap-3">
                     <div className="h-4 w-4 rounded-full" style={{ backgroundColor: lt.color ?? '#666' }} />
                     <div>
@@ -713,7 +708,7 @@ const Admin = () => {
           <DialogFooter className="mt-4 gap-2 border-t border-border pt-4 sm:gap-0">
             
             <Button variant="outline" onClick={() => handleCreatePool(false)} disabled={formLoading}>Salvar rascunho</Button>
-            <Button onClick={() => handleCreatePool(true)} disabled={formLoading} className="bg-gradient-green hover:opacity-90 text-primary-foreground">
+            <Button onClick={() => handleCreatePool(true)} disabled={formLoading} className="bg-gradient-green text-primary-foreground">
               {formLoading ? 'Salvando...' : 'Publicar'}
             </Button>
           </DialogFooter>
@@ -733,12 +728,12 @@ const Admin = () => {
             <div className="space-y-4 py-2">
               <div className="space-y-2">
                 <Label>Números sorteados *</Label>
-                <Input className="bg-muted" placeholder="Ex: 05 - 12 - 23 - 34 - 45 - 56" value={resultText} onChange={(e) => setResultText(e.target.value)} />
+                <Input placeholder="Ex: 05 - 12 - 23 - 34 - 45 - 56" value={resultText} onChange={(e) => setResultText(e.target.value)} />
               </div>
               {selectedPool && resultText.trim() && <PoolGames key={selectedPool.id} pool={selectedPool} lotteryName={selectedPool.lottery_types?.name ?? ''} result={resultText} startOpen />}
               <div className="space-y-2">
                 <Label>Prêmio total recebido pelo bolão (R$)</Label>
-                <Input className="bg-muted" inputMode="decimal" placeholder="0,00" value={prizeAmount} onChange={(e) => setPrizeAmount(e.target.value)} />
+                <Input inputMode="decimal" placeholder="0,00" value={prizeAmount} onChange={(e) => setPrizeAmount(e.target.value)} />
                 <p className="text-xs text-muted-foreground">Obrigatório. Use 0 se o bolão não ganhou. Cada participante verá a parte dele, já sem a taxa de 10%.</p>
               </div>
             </div>
@@ -761,7 +756,7 @@ const Admin = () => {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="rounded-lg bg-muted p-3 sm:p-4 space-y-1">
-              <p className="font-display font-bold text-foreground text-sm sm:text-base">{selectedPool?.title}</p>
+              <p className="text-lg font-bold leading-snug text-foreground">{selectedPool?.title}</p>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 {selectedPool?.sold_quotas ?? 0} cotas vendidas •
                 {brl(((selectedPool?.sold_quotas ?? 0) * (selectedPool?.price_per_quota ?? 0)))} arrecadado
@@ -817,11 +812,11 @@ const Admin = () => {
                     <div>
                       <p className="font-medium text-foreground text-xs sm:text-sm">{p.profile_name ?? 'Usuário'}{p.guest && <span className="ml-2 font-normal text-muted-foreground">sem conta</span>}</p>
                       <div className="flex flex-col">
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">
+                        <p className="text-xs sm:text-xs text-muted-foreground">
                           {new Date(p.created_at!).toLocaleDateString('pt-BR')}
                         </p>
                         {p.profile_phone && (
-                          <p className="text-[10px] sm:text-xs text-primary font-medium flex items-center gap-1 mt-0.5">
+                          <p className="text-xs sm:text-xs text-primary font-medium flex items-center gap-1 mt-0.5">
                             <MessageSquare className="h-3 w-3" /> {p.profile_phone}
                           </p>
                         )}
@@ -831,7 +826,7 @@ const Admin = () => {
                       <p className="flex items-center gap-1 text-xs">
                         <Ticket className="h-3 w-3" /> {p.quantity} cota(s)
                       </p>
-                      <p className="text-[10px] sm:text-xs text-muted-foreground">{brl(p.total_paid)}</p>
+                      <p className="text-xs sm:text-xs text-muted-foreground">{brl(p.total_paid)}</p>
                     </div>
                   </div>
                 ))}
@@ -856,7 +851,7 @@ const Admin = () => {
           </div>
           <DialogFooter className="mt-4 gap-2 border-t border-border pt-4 sm:gap-0">
             <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>Cancelar</Button>
-            <Button onClick={handleEditPool} disabled={formLoading} className="bg-gradient-green hover:opacity-90 text-primary-foreground">
+            <Button onClick={handleEditPool} disabled={formLoading} className="bg-gradient-green text-primary-foreground">
               {formLoading ? 'Atualizando...' : 'Atualizar Bolão'}
             </Button>
           </DialogFooter>

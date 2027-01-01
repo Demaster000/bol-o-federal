@@ -1,14 +1,14 @@
 import { MessageCircle } from 'lucide-react';
+import { GROUP_LINK } from '@/lib/messages';
 
-const WHATSAPP_LINK = 'https://chat.whatsapp.com/DuEM6vpNAVeELSP4wuIamg';
-
-/** Convite discreto, no corpo da página: não cobre a tela de quem está comprando. */
-const WhatsAppInvite = () => (
-  <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted">
-    <MessageCircle className="h-8 w-8 shrink-0 text-[#25D366]" />
+/** Convite no corpo da página: não cobre a tela de quem está comprando. */
+const WhatsAppInvite = ({ className = '' }: { className?: string }) => (
+  <a href={GROUP_LINK} target="_blank" rel="noopener noreferrer" className={`on-mata flex flex-col justify-between gap-6 rounded-2xl bg-primary p-5 text-white hover:bg-primary/95 ${className}`}>
+    <MessageCircle className="h-9 w-9 text-secondary" />
     <span>
-      <span className="block font-display font-bold text-foreground">Entre no grupo do WhatsApp</span>
-      <span className="text-sm text-muted-foreground">Novos bolões e resultados direto no seu celular.</span>
+      <span className="block font-display text-xl font-extrabold leading-tight">Saiba primeiro dos novos bolões</span>
+      <span className="mt-1 block text-white/85">Entre no grupo do WhatsApp e receba os bolões e os resultados.</span>
+      <span className="mt-4 inline-flex h-11 items-center rounded-lg bg-white px-5 font-semibold text-primary">Entrar no grupo</span>
     </span>
   </a>
 );
