@@ -88,6 +88,16 @@ com_conta "$B5"; [ "$(gratis "$B5")" = 0 ] || erro "deu cota grátis acima do li
 com_conta "$B4"; [ "$(gratis "$B4")" = 1 ] || erro "o cadastro pelo link não deu a cota"
 com_conta "$B3"; [ "$(gratis "$B3")" = 1 ] || erro "o mesmo amigo rendeu mais de uma cota"
 [ "$(sql -c "select count(*) from notifications where user_id='$IND' and message like 'Você ganhou 1 cota%'")" = 2 ] || erro "quem indicou não foi avisado"; passo "indicação com cadastro"
+# avisar clientes: só o administrador vê a lista; quem pediu para sair não volta
+rpc() { api "$U/rest/v1/rpc/$1" -d "$2"; }
+[ "$(rpc import_contacts '{"p_phones":["5511911110001","5511911110002","5511911110003","5511911110003","lixo"]}')" = 3 ] || erro "a lista de contatos não entrou"
+NO="$(api -H 'Prefer: return=representation' "$U/rest/v1/notices" -d '{"message":"Oi"}' | j '[0]["id"]')"; fila() { rpc notice_queue "{\"p_notice\":\"$NO\"}" | j "[\"$1\"]"; }
+[ "$(fila remaining)" = 3 ] || erro "a fila do aviso está errada"
+api "$U/rest/v1/notice_sends" -d "{\"notice_id\":\"$NO\",\"phone\":\"5511911110001\",\"status\":\"sent\"}"; rpc opt_out_contact '{"p_phone":"5511911110002"}' >/dev/null
+[ "$(fila remaining)/$(fila sent)/$(fila today)" = 1/1/1 ] || erro "a fila não andou"
+[ "$(rpc import_contacts '{"p_phones":["5511911110002"]}')/$(fila remaining)" = 0/1 ] || erro "quem pediu para sair voltou para a lista"
+[ "$(como "$TN" rest/v1/rpc/import_contacts '{"p_phones":["5511911110009"]}' | grep -c violates)" = 1 ] || erro "um cliente gravou na lista de contatos"
+[ "$(curl -sS -H "apikey: $A" -H "Authorization: Bearer $TN" "$U/rest/v1/contacts" )" = "[]" ] || erro "um cliente viu a lista de contatos"; passo "avisar clientes"
 D="$(api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "${B/\"title\"/\"status\":\"draft\",\"title\"}" | j '[0]["id"]')" || erro "o rascunho não foi criado"
 [ "$(curl -sS -m 60 -H "apikey: $A" "$U/rest/v1/pools?select=id&id=eq.$D")" = "[]" ] || erro "o rascunho aparece para o público"; passo "rascunho só para administradores"
 K="$(sql -c "select id from pool_purchases where pool_id='$P'")"; I="$(sql -c "select user_id from pool_purchases where pool_id='$P'")"

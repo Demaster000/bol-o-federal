@@ -34,6 +34,9 @@ export const referralMessage = () =>
 export const passwordMessage = (name: string | null, link: string, hasAccount: boolean) =>
   `Olá${name ? `, ${name.trim().split(/\s+/)[0]}` : ''}! Este é o seu link para ${hasAccount ? 'criar uma nova senha' : 'criar sua senha e ver suas cotas'} no Sorte Compartilhada:\n\n${link}\n\nEle vale por 24 horas e só funciona uma vez. Não repasse para ninguém.`;
 
+export const comebackMessage = () =>
+  `Olá! Aqui é do Sorte Compartilhada. Você já participou dos nossos bolões e estamos de site novo:\n${site()}\n\nOs próximos bolões são avisados no nosso grupo:\n${GROUP_LINK}\n\nSe não quiser mais receber mensagens, responda SAIR.`;
+
 /** Abre o WhatsApp com o texto pronto; sem telefone, a pessoa escolhe a conversa ou o grupo. */
 export const whatsappUrl = (text: string, phone?: string | null) => {
   let d = (phone ?? '').replace(/\D/g, '');

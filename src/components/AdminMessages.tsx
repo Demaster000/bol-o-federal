@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Gift, Megaphone, PenLine } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import AdminNotices from '@/components/AdminNotices';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,10 +40,11 @@ const AdminMessages = ({ openPools, onSend }: { openPools: (MessagePool & { lott
             <Megaphone className="mr-2 h-5 w-5" /> {openPools.length === 0 ? 'Nenhum bolão aberto' : 'Divulgar bolões abertos'}
           </Button>
           <Button variant="outline" className="h-12 justify-start" onClick={() => onSend({ title: 'Divulgar Indique e Ganhe', description: HOW, text: referralMessage() })}><Gift className="mr-2 h-5 w-5" /> Divulgar Indique e Ganhe</Button>
-          <Button variant="outline" className="h-12 justify-start" onClick={() => onSend({ title: 'Escrever mensagem', description: HOW, text: '' })}><PenLine className="mr-2 h-5 w-5" /> Escrever mensagem</Button>
+          <Button variant="outline" className="h-12 justify-start" onClick={() => onSend({ title: 'Recado rápido', description: 'Escreva e, se quiser, anexe uma foto ou um vídeo.', text: '' })}><PenLine className="mr-2 h-5 w-5" /> Recado rápido, com foto ou vídeo</Button>
           <Button variant="outline" className="h-12 justify-start" asChild><a href={GROUP_LINK} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-5 w-5" /> Abrir o grupo</a></Button>
         </div>
       </section>
+      <AdminNotices />
       <form onSubmit={save} className="space-y-3 rounded-2xl bg-card p-4 sm:p-5">
         <div>
           <Label htmlFor="support-phone" className="font-display text-lg font-bold">WhatsApp de atendimento</Label>
