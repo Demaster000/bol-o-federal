@@ -51,7 +51,7 @@ export const callFunction = async (name: string, body: Record<string, unknown>) 
     const data = await r.json();
     return { ok: r.ok, data };
   } catch {
-    return { ok: false, data: { error: 'Sem conexão. Confira a internet e tente de novo.' } as Record<string, any> };
+    return { ok: false, data: { error: 'Sem conexão. Confira a internet e tente de novo.' } as { error?: string } };
   }
 };
 
