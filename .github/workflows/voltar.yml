@@ -1,0 +1,21 @@
+# Botão de emergência: põe de volta no ar o site e as funções de uma versão que já funcionou. Não mexe no banco.
+name: Voltar versão
+run-name: Voltar para ${{ inputs.versao }}
+on:
+  workflow_dispatch:
+    inputs:
+      versao: { description: 'Para qual versão voltar, por exemplo v12', required: true, type: string }
+permissions:
+  contents: write
+concurrency: { group: publicacao, cancel-in-progress: false }
+jobs:
+  voltar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - env: { GH_TOKEN: '${{ github.token }}', PEDIDA: '${{ inputs.versao }}' }
+        run: |
+          [[ "$PEDIDA" =~ ^v[0-9]+$ ]] || { echo "::error::Escreva a versão assim: v12"; exit 1; }
+          gh release download "$PEDIDA" -p bolao.tar.gz; bash .github/versao.sh bolao.tar.gz "$(gh release view "$PEDIDA" --json targetCommitish --jq .targetCommitish)" "Volta para $PEDIDA"

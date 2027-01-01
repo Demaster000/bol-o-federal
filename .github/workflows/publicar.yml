@@ -1,0 +1,54 @@
+# Toda mudança passa nos testes. A que chega na "main" vira uma versão, e o servidor a busca sozinho em até 2 minutos.
+name: Testar e publicar
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('revisao-{0}', github.ref) || 'publicacao' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  testar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc -p tsconfig.app.json --noEmit
+      - run: npm test
+      - name: O instalador do banco está em dia
+        run: python3 banco/gerar.py && git diff --exit-code -- banco || { echo "::error::Rode python3 banco/gerar.py e envie o resultado."; exit 1; }
+      - run: for f in servidor/*.sh testes/*.sh; do bash -n "$f"; done
+      - name: Montar o pacote
+        env:
+          VITE_SUPABASE_PROJECT_ID: sorte
+          VITE_SUPABASE_URL: https://sortecompartilhada.com.br
+          VITE_SUPABASE_PUBLISHABLE_KEY: __CHAVE_PUBLICA__
+        run: |
+          npm run build; grep -rq __CHAVE_PUBLICA__ dist/assets; ! grep -rq gnghwduomveqebgclnth dist
+          mkdir -p p/supabase; cp -r servidor banco dist p/; cp -r supabase/functions supabase/migrations p/supabase/
+          tar -C p --owner=0 --group=0 -czf bolao.tar.gz .
+      - name: Comprar uma cota de ponta a ponta, com o banco de verdade
+        run: bash testes/servidor.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: pacote, path: bolao.tar.gz, retention-days: 5 }
+  publicar:
+    needs: testar
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # para criar a versão
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: pacote }
+      - name: Criar a versão e esperar o servidor
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash .github/versao.sh bolao.tar.gz "$GITHUB_SHA" "$(git log -1 --format=%s | cut -c1-90)"

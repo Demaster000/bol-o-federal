@@ -8,9 +8,9 @@ O bolão roda na mesma VPS da Bonecada, separado dela:
 - endereço em `/etc/caddy/outros/sorte.caddy`, lido pelo Caddyfile com uma linha `import`.
 
 `instalar.sh` instala e atualiza. Antes de montar o pacote, gere o site com `VITE_SUPABASE_URL=https://sortecompartilhada.com.br`
-e `VITE_SUPABASE_PUBLISHABLE_KEY=__CHAVE_PUBLICA__`: o instalador troca o marcador pela chave do servidor.
+e `VITE_SUPABASE_PUBLISHABLE_KEY=__CHAVE_PUBLICA__`: quem publica troca o marcador pela chave do servidor.
 
-Migrações novas devem se chamar `supabase/migrations/2027*.sql` e poder rodar mais de uma vez: todas são executadas a cada atualização.
+A publicação é automática: o servidor busca a cada 2 minutos a versão mais nova criada pelo GitHub (`sorte-receber`).
 
 No servidor: `sorte-admin` torna uma conta administradora e `sorte-asaas` guarda a chave do Asaas.
 Nenhum segredo fica neste repositório: todos são criados no servidor, em `/opt/sorte/supabase/.env`.
