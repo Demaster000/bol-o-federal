@@ -172,7 +172,7 @@ const PoolPage = () => {
     <div className="space-y-1.5">
       <Label htmlFor={`buy-${name}`}>{label}</Label>
       <Input id={`buy-${name}`} className="h-12 bg-muted text-base" value={form[name]} aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `err-${name}` : undefined}
-        onChange={(e) => { const v = mask(e.target.value); setForm((f) => ({ ...f, [name]: v })); }} {...props} />
+        onChange={(e) => { const v = mask(e.target.value); setForm((f) => ({ ...f, [name]: v })); setErrors((x) => ({ ...x, [name]: '' })); }} {...props} />
       {errors[name] && <p id={`err-${name}`} className="text-sm text-red-400">{errors[name]}</p>}
     </div>
   );
@@ -227,7 +227,7 @@ const PoolPage = () => {
             {field('phone', 'WhatsApp', { type: 'tel', autoComplete: 'tel-national', placeholder: '(00) 00000-0000' }, maskPhone)}
             <p className="text-sm text-muted-foreground">O prêmio só é pago para uma chave PIX deste CPF.</p>
             <div>
-              <BuyTerms accepted={form.accepted} onChange={(v) => setForm((f) => ({ ...f, accepted: v }))} />
+              <BuyTerms accepted={form.accepted} onChange={(v) => { setForm((f) => ({ ...f, accepted: v })); setErrors((x) => ({ ...x, accepted: '' })); }} />
               {errors.accepted && <p className="text-sm text-red-400">{errors.accepted}</p>}
             </div>
             <Button type="submit" size="lg" disabled={busy} className={PRIMARY}>
