@@ -1,3 +1,4 @@
+import { brl } from '@/lib/money';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -42,7 +43,7 @@ const AdminPix = () => {
         <div className="space-y-2">
           {payments.map((p) => (
             <div key={p.id} className="rounded-lg bg-muted p-3 text-sm space-y-1">
-              <p className="font-medium text-foreground">{p.pools?.title ?? 'Bolão'} • {p.quantity} cota(s) • R$ {Number(p.total_amount).toFixed(2)}</p>
+              <p className="font-medium text-foreground">{p.pools?.title ?? 'Bolão'} • {p.quantity} cota(s) • {brl(Number(p.total_amount))}</p>
               <p className="text-xs text-muted-foreground">{p.financial_review_reason} • {new Date(p.financial_review_at).toLocaleString('pt-BR')}</p>
               <p className="text-xs text-muted-foreground break-all">Cobrança Asaas: {p.txid ?? '-'} • Usuário: {p.user_id}</p>
             </div>

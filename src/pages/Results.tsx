@@ -1,3 +1,4 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
@@ -93,7 +94,7 @@ const Results = () => {
                         <div className="flex items-center gap-1.5">
                           <Trophy className="h-3.5 w-3.5 text-primary" />
                           <span className="font-bold text-gradient-gold">
-                            Prêmio: R$ {prize.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            Prêmio: {brl(prize)}
                           </span>
                         </div>
                       )}

@@ -1,7 +1,8 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Trophy, Star, Shield, Zap, ChevronLeft, ChevronRight, HelpCircle, History, Gift, Share2 } from 'lucide-react';
+import { Trophy, Shield, Zap, ChevronLeft, ChevronRight, HelpCircle, History, Gift, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { Tables } from '@/integrations/supabase/types';
@@ -9,7 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import Header from '@/components/Header';
 import PoolCard from '@/components/PoolCard';
 import BuyQuotaDialog from '@/components/BuyQuotaDialog';
-import WhatsAppPopup from '@/components/WhatsAppPopup';
+import WhatsAppInvite from '@/components/WhatsAppInvite';
 
 import PoolFilters from '@/components/PoolFilters';
 
@@ -113,7 +114,7 @@ const WinningsCarousel = ({ winnings }: { winnings: PoolWithType[] }) => {
                       <div className="pt-3 border-t border-border">
                         <span className="text-xs text-muted-foreground block mb-1">Prêmio Total</span>
                         <p className="font-display text-xl sm:text-2xl font-bold text-gradient-gold">
-                          R$ {Number(winning.prize_amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          {brl(Number(winning.prize_amount))}
                         </p>
                       </div>
                     </div>
@@ -148,6 +149,8 @@ const Index = () => {
   const [recentWinnings, setRecentWinnings] = useState<PoolWithType[]>([]);
   const [selectedPool, setSelectedPool] = useState<PoolWithType | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filters, setFilters] = useState<{ lotteryTypeId?: string; priceRange?: string }>({});
 
   useEffect(() => {
@@ -169,12 +172,14 @@ const Index = () => {
   }, [pools, user, authLoading]);
 
   const fetchPools = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('pools')
       .select('*, lottery_types(*)')
       .eq('status', 'open')
       .order('created_at', { ascending: false });
     if (data) setPools(data as PoolWithType[]);
+    setLoadError(!!error);
+    setLoading(false);
 
     const { data: winnings } = await supabase
       .from('pools')
@@ -200,7 +205,9 @@ const Index = () => {
         : filters.priceRange.split('-').map(Number);
       result = result.filter(p => p.price_per_quota >= min && p.price_per_quota <= (max || Infinity));
     }
-    return result;
+    // esgotados por último
+    const full = (p: PoolWithType) => !p.unlimited_quotas && (p.sold_quotas ?? 0) >= p.total_quotas;
+    return [...result].sort((a, b) => Number(full(a)) - Number(full(b)));
   }, [pools, filters]);
 
   const handleBuy = (pool: Tables<'pools'>) => {
@@ -222,53 +229,56 @@ const Index = () => {
     <div className="min-h-screen bg-background">
       <Header />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-hero" />
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute top-20 left-10 h-72 w-72 rounded-full bg-primary/20 blur-3xl animate-pulse-glow" />
-          <div className="absolute bottom-10 right-10 h-96 w-96 rounded-full bg-secondary/15 blur-3xl animate-pulse-glow" style={{ animationDelay: '1s' }} />
+      {/* Abertura curta: os bolões aparecem já na primeira tela */}
+      <section className="bg-gradient-hero">
+        <div className="container mx-auto px-4 pb-6 pt-7 sm:pb-8 sm:pt-12">
+          <h1 className="max-w-2xl font-display text-2xl font-bold leading-tight text-foreground sm:text-4xl">
+            {user ? 'Escolha seu próximo bolão' : 'Participe de bolões de loteria pagando por PIX'}
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
+            Escolha quantas cotas quer, pague por PIX e acompanhe tudo em{' '}
+            <Link to={user ? '/dashboard' : '/login'} className="font-medium text-primary underline underline-offset-4">Meus Bolões</Link>.
+          </p>
+        </div>
+      </section>
+
+      {/* Available Pools */}
+      <section className="container mx-auto px-4 py-5 sm:py-8">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-display text-xl font-bold text-foreground sm:text-2xl">Bolões abertos</h2>
+          {!loading && <p className="text-sm text-muted-foreground" role="status" aria-live="polite">{filteredPools.length} {filteredPools.length === 1 ? 'bolão' : 'bolões'}</p>}
         </div>
 
-        <div className="container relative mx-auto px-4 py-12 sm:py-24 text-center">
-          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-            <div className="mb-4 sm:mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 sm:px-4 py-1 sm:py-1.5 text-xs sm:text-sm text-muted-foreground">
-              <Star className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-secondary" />
-              Bolões online • acompanhe suas participações
-            </div>
-            <h1 className="font-display text-3xl sm:text-5xl md:text-7xl font-bold leading-tight">
-              De Cotas Acessíveis a
-              <br />
-              <span className="text-gradient-gold">Prêmios Milionários</span>
-            </h1>
-            <p className="mx-auto mt-4 sm:mt-6 max-w-xl text-sm sm:text-lg text-muted-foreground px-2">
-              Participe de bolões da Loteria Federal com cotas acessíveis. 
-              Escolha um bolão, pague por PIX e acompanhe suas cotas e resultados em um só lugar.
+        {pools.length > 1 && <PoolFilters onFilter={setFilters} />}
+
+        {loading ? (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Carregando bolões">
+            {[0, 1, 2].map((i) => <div key={i} className="h-80 animate-pulse rounded-2xl bg-card" />)}
+          </div>
+        ) : loadError ? (
+          <div className="rounded-xl border border-border bg-card p-8 text-center">
+            <p className="text-foreground">Não foi possível carregar os bolões.</p>
+            <Button className="mt-4" onClick={fetchPools}>Tentar de novo</Button>
+          </div>
+        ) : filteredPools.length > 0 ? (
+          <div className="grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredPools.map((pool) => (
+              <PoolCard key={pool.id} pool={pool} onBuy={handleBuy} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-border bg-card p-8 text-center">
+            <Trophy className="mx-auto h-12 w-12 text-muted-foreground/40" />
+            <p className="mt-4 text-lg text-muted-foreground">
+              {pools.length > 0 ? 'Nenhum bolão encontrado com esses filtros.' : 'Nenhum bolão aberto agora.'}
             </p>
-            <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row justify-center gap-3 sm:gap-4 px-4 sm:px-0">
-              {user ? (
-                <Link to="/dashboard">
-                  <Button size="lg" className="w-full sm:w-auto bg-gradient-green hover:opacity-90 text-primary-foreground font-display font-semibold px-8">
-                    Meus Bolões
-                  </Button>
-                </Link>
-              ) : (
-                <>
-                  <Link to="/login?mode=register" className="w-full sm:w-auto">
-                    <Button size="lg" className="w-full bg-gradient-green hover:opacity-90 text-primary-foreground font-display font-semibold px-8">
-                      Começar Agora
-                    </Button>
-                  </Link>
-                  <Link to="/login" className="w-full sm:w-auto">
-                    <Button size="lg" variant="outline" className="w-full font-display font-semibold px-8 border-border text-foreground hover:bg-muted">
-                      Já tenho conta
-                    </Button>
-                  </Link>
-                </>
-              )}
-            </div>
-          </motion.div>
-        </div>
+            <p className="text-sm text-muted-foreground/60">{pools.length > 0 ? 'Limpe os filtros para ver todos.' : 'Entre no grupo do WhatsApp para saber do próximo.'}</p>
+          </div>
+        )}
+      </section>
+
+      <section className="container mx-auto px-4 pb-8">
+        <WhatsAppInvite />
       </section>
 
       {/* Features */}
@@ -356,37 +366,7 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Available Pools */}
-      <section className="container mx-auto px-4 py-10 sm:py-16">
-        <div className="mb-6 sm:mb-10 text-center">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
-            Bolões <span className="text-gradient-gold">Disponíveis</span>
-          </h2>
-          <p className="mt-1 sm:mt-2 text-sm sm:text-base text-muted-foreground">Escolha seu bolão e garanta suas cotas</p>
-        </div>
-
-        <PoolFilters onFilter={setFilters} />
-        <p className="mb-5 text-sm text-muted-foreground" role="status" aria-live="polite">{filteredPools.length} {filteredPools.length === 1 ? "bolão encontrado" : "bolões encontrados"}</p>
-
-        {filteredPools.length > 0 ? (
-          <div className="grid gap-6 w-full">
-            {filteredPools.map((pool) => (
-              <PoolCard key={pool.id} pool={pool} onBuy={handleBuy} />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-xl border border-border bg-card p-12 text-center">
-            <Trophy className="mx-auto h-12 w-12 text-muted-foreground/40" />
-            <p className="mt-4 text-lg text-muted-foreground">
-              {pools.length > 0 ? 'Nenhum bolão encontrado com esses filtros.' : 'Nenhum bolão disponível no momento.'}
-            </p>
-            <p className="text-sm text-muted-foreground/60">Experimente outros filtros ou consulte novamente mais tarde.</p>
-          </div>
-        )}
-      </section>
-
       <BuyQuotaDialog pool={selectedPool} open={dialogOpen} onClose={handleDialogClose} onSuccess={fetchPools} />
-      <WhatsAppPopup />
 
       {/* Footer */}
       <footer className="border-t border-border bg-card/30 py-8">
@@ -398,14 +378,14 @@ const Index = () => {
             </div>
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <Link to="/faq" className="hover:text-foreground transition-colors flex items-center gap-1">
-                <HelpCircle className="h-3 w-3" /> FAQ
+                <HelpCircle className="h-3 w-3" /> Dúvidas
               </Link>
               <Link to="/resultados" className="hover:text-foreground transition-colors flex items-center gap-1">
                 <History className="h-3 w-3" /> Resultados
               </Link>
             </div>
           </div>
-          <p className="mt-4 text-center text-sm text-muted-foreground">© 2026 Sorte Compartilhada. Todos os direitos reservados.</p>
+          <p className="mt-4 text-center text-sm text-muted-foreground">© {new Date().getFullYear()} Sorte Compartilhada. Todos os direitos reservados.</p>
         </div>
       </footer>
     </div>

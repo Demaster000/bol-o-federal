@@ -369,6 +369,7 @@ export type Database = {
           numbers: Json | null
           price_per_quota: number
           prize_amount: number | null
+          receipt_url: string | null
           result: Json | null
           sold_quotas: number | null
           status: string | null
@@ -386,6 +387,7 @@ export type Database = {
           numbers?: Json | null
           price_per_quota: number
           prize_amount?: number | null
+          receipt_url?: string | null
           result?: Json | null
           sold_quotas?: number | null
           status?: string | null
@@ -403,6 +405,7 @@ export type Database = {
           numbers?: Json | null
           price_per_quota?: number
           prize_amount?: number | null
+          receipt_url?: string | null
           result?: Json | null
           sold_quotas?: number | null
           status?: string | null

@@ -1,22 +1,31 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import Header from '@/components/Header';
 import { Tables } from '@/integrations/supabase/types';
-import { Ticket, Calendar, Trophy, Gift, Bell, TrendingUp } from 'lucide-react';
+import { Ticket, Calendar, Trophy, Gift, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ClaimPrizeDialog from '@/components/ClaimPrizeDialog';
 import ReferralSection from '@/components/ReferralSection';
+import PoolGames from '@/components/PoolGames';
+import BuyQuotaDialog, { type PendingPix } from '@/components/BuyQuotaDialog';
+import { Link } from 'react-router-dom';
 
 type PurchaseWithPool = Tables<'pool_purchases'> & {
   pools: (Tables<'pools'> & { lottery_types: Tables<'lottery_types'> | null }) | null;
 };
 
+type PendingPurchase = PendingPix & { pools: PurchaseWithPool['pools'] };
+
 const Dashboard = () => {
   const { user } = useAuth();
   const [purchases, setPurchases] = useState<PurchaseWithPool[]>([]);
   const [claimedPurchases, setClaimedPurchases] = useState<Map<string, { status: string; reason?: string }>>(new Map());
+  const [pending, setPending] = useState<PendingPurchase[]>([]);
+  const [resume, setResume] = useState<PendingPurchase | null>(null);
+  const [loading, setLoading] = useState(true);
   const [notifications, setNotifications] = useState<Tables<'notifications'>[]>([]);
   const [claimDialog, setClaimDialog] = useState<{
     open: boolean;
@@ -30,7 +39,7 @@ const Dashboard = () => {
 
   const fetchData = async () => {
     if (!user) return;
-    const [purchasesRes, claimsRes, notifRes] = await Promise.all([
+    const [purchasesRes, claimsRes, notifRes, pendingRes] = await Promise.all([
       supabase
         .from('pool_purchases')
         .select('*, pools(*, lottery_types(*))')
@@ -45,7 +54,17 @@ const Dashboard = () => {
         .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false }),
+      supabase
+        .from('pix_payments')
+        .select('id, quantity, total_amount, qr_code, qr_code_image, expires_at, pools(*, lottery_types(*))')
+        .eq('user_id', user.id)
+        .eq('status', 'pending')
+        .not('qr_code', 'is', null)
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false }),
     ]);
+    setPending((pendingRes.data ?? []) as unknown as PendingPurchase[]);
+    setLoading(false);
     if (purchasesRes.data) setPurchases(purchasesRes.data as PurchaseWithPool[]);
     if (claimsRes.data) {
       const map = new Map<string, { status: string; reason?: string }>();
@@ -156,7 +175,7 @@ const Dashboard = () => {
   const calcPrizePerQuota = (pool: PurchaseWithPool['pools'], quantity: number) => {
     if (!pool || !pool.prize_amount || !pool.sold_quotas || pool.sold_quotas === 0) return 0;
     const netPrize = Number(pool.prize_amount) * 0.9;
-    return (netPrize / pool.sold_quotas) * quantity;
+    return Math.floor((netPrize / pool.sold_quotas) * quantity * 100) / 100;
   };
 
   const calcEstimatePerQuota = (pool: PurchaseWithPool['pools']) => {
@@ -184,14 +203,27 @@ const Dashboard = () => {
           </div>
         )}
 
-        {/* Referral Section */}
-        <ReferralSection />
+        {pending.length > 0 && (
+          <section className="mb-6 space-y-2" aria-label="Pagamentos pendentes">
+            {pending.map((p) => (
+              <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-secondary/50 bg-secondary/10 p-4">
+                <p className="min-w-0 text-sm text-foreground">
+                  <strong className="block truncate">{p.pools?.title}</strong>
+                  {p.quantity} {p.quantity === 1 ? 'cota' : 'cotas'} • {brl(p.total_amount)} • pague até {new Date(p.expires_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                </p>
+                <Button onClick={() => setResume(p)} className="shrink-0 bg-gradient-green text-primary-foreground">Pagar</Button>
+              </div>
+            ))}
+          </section>
+        )}
 
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground mb-6 sm:mb-8 mt-6">
+        <h1 className="mb-5 font-display text-2xl font-bold text-foreground sm:text-3xl">
           Meus <span className="text-gradient-gold">Bolões</span>
         </h1>
 
-        {purchases.length > 0 ? (
+        {loading ? (
+          <div className="h-48 animate-pulse rounded-xl bg-card" aria-label="Carregando" />
+        ) : purchases.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {purchases.map((p, i) => {
               const lotteryName = p.pools?.lottery_types?.name ?? '';
@@ -241,7 +273,7 @@ const Dashboard = () => {
                     <div className="flex items-center justify-between text-sm text-muted-foreground">
                       <span className="flex items-center gap-1.5">
                         <Ticket className="h-3.5 w-3.5" />
-                        {p.quantity} cota(s)
+                        {p.quantity} {p.quantity === 1 ? 'cota' : 'cotas'}
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Calendar className="h-3.5 w-3.5" />
@@ -252,18 +284,9 @@ const Dashboard = () => {
                     </div>
 
                     {isOpen && estimatePerQuota > 0 && (
-                      <div className="rounded-lg bg-muted/50 border border-border p-3">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <TrendingUp className="h-4 w-4 text-primary" />
-                          <span className="text-xs text-muted-foreground">Estimativa atual por cota</span>
-                        </div>
-                        <p className="font-display font-bold text-sm text-primary">
-                          R$ {estimatePerQuota.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                        </p>
-                        <p className="font-display font-bold text-foreground">
-                          Suas {p.quantity} cota(s): <span className="text-gradient-gold">R$ {(estimatePerQuota * p.quantity).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
-                        </p>
-                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Se o prêmio estimado sair, suas cotas receberiam <strong className="text-foreground">{brl(estimatePerQuota * p.quantity)}</strong> com as cotas vendidas até agora. O valor diminui conforme mais cotas são vendidas.
+                      </p>
                     )}
 
                     {isDrawn && p.pools?.result && (
@@ -275,19 +298,21 @@ const Dashboard = () => {
                       </div>
                     )}
 
+                    {p.pools && <PoolGames pool={p.pools} lotteryName={lotteryName} />}
+
                     <div className="pt-2 border-t border-border">
                       <span className="text-xs text-muted-foreground">Total pago</span>
-                      <p className="font-display font-bold text-foreground">R$ {p.total_paid.toFixed(2)}</p>
+                      <p className="font-display font-bold text-foreground">{brl(p.total_paid)}</p>
                     </div>
 
                     {isDrawn && prizeForUser > 0 && (
                       <div className="rounded-lg bg-accent/20 border border-accent/30 p-3">
                         <div className="flex items-center gap-1.5 mb-1">
                           <Gift className="h-4 w-4 text-primary" />
-                          <span className="text-xs text-muted-foreground">Seu prêmio estimado</span>
+                          <span className="text-xs text-muted-foreground">Seu prêmio</span>
                         </div>
                         <p className="font-display font-bold text-lg text-gradient-gold">
-                          R$ {prizeForUser.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          {brl(prizeForUser)}
                         </p>
                         {alreadyClaimed && claimStatus !== 'rejected' ? (
                           <div className="space-y-1 mt-1">
@@ -347,10 +372,14 @@ const Dashboard = () => {
           <div className="rounded-xl border border-border bg-card p-12 text-center">
             <Trophy className="mx-auto h-12 w-12 text-muted-foreground/40" />
             <p className="mt-4 text-lg text-muted-foreground">Você ainda não participou de nenhum bolão.</p>
-            <p className="text-sm text-muted-foreground/60">Explore os bolões disponíveis na página inicial!</p>
+            <Link to="/"><Button className="mt-5 bg-gradient-green text-primary-foreground">Ver bolões abertos</Button></Link>
           </div>
         )}
+
+        <div className="mt-8"><ReferralSection /></div>
       </div>
+
+      <BuyQuotaDialog pool={resume?.pools ?? null} resume={resume} open={!!resume} onClose={() => { setResume(null); fetchData(); }} onSuccess={fetchData} />
 
       <ClaimPrizeDialog
         open={claimDialog.open}

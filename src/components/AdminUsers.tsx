@@ -1,3 +1,4 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Input } from '@/components/ui/input';
@@ -95,7 +96,7 @@ const AdminUsers = () => {
                 </div>
                 <div>
                   <div className="flex items-center gap-1 text-muted-foreground"><DollarSign className="h-3 w-3" /><span className="text-[10px]">Gasto</span></div>
-                  <p className="font-display font-bold text-xs text-foreground">R$ {u.total_spent.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                  <p className="font-display font-bold text-xs text-foreground">{brl(u.total_spent)}</p>
                 </div>
               </div>
             </div>
