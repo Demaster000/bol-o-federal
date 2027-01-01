@@ -161,7 +161,7 @@ const Login = () => {
             <div className="flex-1">
               <p className="font-bold text-secondary-foreground">Você foi indicado</p>
               <p className="text-sm text-secondary-foreground mt-1">
-                Quando você comprar cotas, quem te indicou ganha 1 cota grátis do mesmo sorteio.
+                Na sua primeira compra, quem te indicou ganha 1 cota grátis.
               </p>
             </div>
           </div>

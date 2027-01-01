@@ -86,6 +86,7 @@ como "$TN" rest/v1/referrals "{\"referrer_id\":\"$IND\",\"referred_id\":\"$IND\"
 com_conta() { R="$(como "$TN" functions/v1/asaas-create-charge "{\"pool_id\":\"$1\",\"quantity\":1,\"cpfCnpj\":\"98765432100\",\"name\":\"Amigo Conta\"}")"; ID="$(echo "$R" | j '["payment_id"]')" || erro "a compra do indicado falhou: $R"; X="$(sql -c "select txid from pix_payments where id='$ID'")"; curl -s -X POST "http://127.0.0.1:8099/pagar/$X" -d '' >/dev/null; como "$TN" functions/v1/asaas-check-status "{\"payment_id\":\"$ID\"}" | grep -q '"paid"' || erro "o pagamento do indicado não foi confirmado"; }
 com_conta "$B5"; [ "$(gratis "$B5")" = 0 ] || erro "deu cota grátis acima do limite do bolão"
 com_conta "$B4"; [ "$(gratis "$B4")" = 1 ] || erro "o cadastro pelo link não deu a cota"
+com_conta "$B3"; [ "$(gratis "$B3")" = 1 ] || erro "o mesmo amigo rendeu mais de uma cota"
 [ "$(sql -c "select count(*) from notifications where user_id='$IND' and message like 'Você ganhou 1 cota%'")" = 2 ] || erro "quem indicou não foi avisado"; passo "indicação com cadastro"
 D="$(api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "${B/\"title\"/\"status\":\"draft\",\"title\"}" | j '[0]["id"]')" || erro "o rascunho não foi criado"
 [ "$(curl -sS -m 60 -H "apikey: $A" "$U/rest/v1/pools?select=id&id=eq.$D")" = "[]" ] || erro "o rascunho aparece para o público"; passo "rascunho só para administradores"

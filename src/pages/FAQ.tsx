@@ -40,10 +40,10 @@ const faqs = [
     id: 'indicacao',
     icon: Gift,
     items: [
-      { q: 'Como ganho uma cota grátis?', a: 'Entre na sua conta, copie seu link em "Meus bolões" e mande para um amigo. Quando ele pagar as cotas de um bolão, você recebe 1 cota grátis no mesmo bolão. Ao compartilhar um bolão logado, o link já vai com a sua indicação.' },
+      { q: 'Como ganho uma cota grátis?', a: 'Entre na sua conta, copie seu link em "Meus bolões" e mande para um amigo. Quando ele pagar a primeira compra, você recebe 1 cota grátis no mesmo bolão. Ao compartilhar um bolão logado, o link já vai com a sua indicação.' },
       { q: 'Quem conta como indicado?', a: 'Quem nunca comprou no site e chegou pelo seu link, com ou sem cadastro. A compra precisa ser feita no mesmo aparelho em até 30 dias. Não vale indicar a si mesmo.' },
-      { q: 'Ganho mais de uma vez pelo mesmo amigo?', a: 'Sim, 1 cota por bolão em que ele comprar, não importa quantas cotas ele compre.' },
-      { q: 'Quando a cota grátis não é dada?', a: 'Quando o bolão já não tem cotas livres ou as vendas foram encerradas no momento em que o pagamento é confirmado.' },
+      { q: 'Ganho mais de uma vez pelo mesmo amigo?', a: 'Não. Cada amigo rende 1 cota, na primeira compra dele, não importa quantas cotas ele compre. Você pode indicar quantos amigos quiser.' },
+      { q: 'Quando a cota grátis não é dada?', a: 'Quando o bolão já não tem cotas livres ou as vendas foram encerradas no momento em que o pagamento é confirmado. Nesse caso, a cota vem na próxima compra desse amigo.' },
     ],
   },
   {

@@ -59,7 +59,7 @@ const ReferralSection = () => {
     <section className="grid gap-5 rounded-2xl bg-card p-5 md:grid-cols-2 md:gap-10 md:p-8">
       <div>
         <h2 className="text-2xl font-extrabold text-foreground">Indique um amigo e ganhe uma cota</h2>
-        <p className="mt-2 leading-relaxed text-muted-foreground">Quando seu amigo comprar cotas pelo seu link, você ganha 1 cota grátis do mesmo sorteio. Vale para quem nunca comprou aqui. <Link to="/faq#indicacao" className="font-semibold text-primary underline underline-offset-4">Ver as regras</Link></p>
+        <p className="mt-2 leading-relaxed text-muted-foreground">Na primeira compra do seu amigo pelo seu link, você ganha 1 cota grátis no mesmo bolão. Vale para quem nunca comprou aqui. <Link to="/faq#indicacao" className="font-semibold text-primary underline underline-offset-4">Ver as regras</Link></p>
         <dl className="mt-4 flex gap-10">
           <div><dt className="text-sm text-muted-foreground">Amigos indicados</dt><dd className="font-display text-2xl font-extrabold text-foreground">{stats.total}</dd></div>
           <div><dt className="text-sm text-muted-foreground">Cotas ganhas</dt><dd className="font-display text-2xl font-extrabold text-primary">{stats.rewarded}</dd></div>

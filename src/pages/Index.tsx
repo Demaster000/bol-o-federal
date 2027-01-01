@@ -200,7 +200,7 @@ const Index = () => {
         <div className="container mx-auto flex flex-col gap-5 px-4 py-9 md:flex-row md:items-center md:justify-between md:py-12">
           <div className="max-w-xl">
             <h2 className="text-2xl font-extrabold md:text-3xl">Indique um amigo e ganhe uma cota</h2>
-            <p className="mt-2 leading-relaxed">Quando seu amigo comprar cotas pelo seu link, você ganha 1 cota grátis do mesmo sorteio. <Link to="/faq#indicacao" className="font-semibold underline underline-offset-4">Ver as regras</Link></p>
+            <p className="mt-2 leading-relaxed">Na primeira compra do seu amigo pelo seu link, você ganha 1 cota grátis no mesmo bolão. <Link to="/faq#indicacao" className="font-semibold underline underline-offset-4">Ver as regras</Link></p>
           </div>
           <Button asChild size="lg" className="self-start bg-mata px-7 font-bold text-white hover:bg-mata/90 md:self-auto">
             <Link to={user ? '/dashboard' : '/login?mode=register'}>{user ? 'Pegar meu link' : 'Criar conta e indicar'}</Link>
