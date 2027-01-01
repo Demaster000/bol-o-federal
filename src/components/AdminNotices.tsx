@@ -32,6 +32,7 @@ const AdminNotices = () => {
   const [opened, setOpened] = useState(readOpened);
   const [outPhone, setOutPhone] = useState('');
   const [busy, setBusy] = useState(false);
+  const done = useRef(new Set<string>());
 
   const fail = useCallback((e: unknown) => toast({ title: 'Não deu certo', description: e instanceof Error && !/fetch/i.test(e.message) ? e.message : 'Confira a internet e tente de novo.', variant: 'destructive' }), [toast]);
   const load = useCallback(async () => {
@@ -61,7 +62,7 @@ const AdminNotices = () => {
   };
   const start = async () => {
     setBusy(true);
-    try { const n = await contactsApi.start(message.trim()); setNotice(n); setQueue(await contactsApi.queue(n.id)); } catch (e) { fail(e); }
+    try { const n = await contactsApi.start(message.trim()); done.current.clear(); setNotice(n); setQueue(await contactsApi.queue(n.id)); } catch (e) { fail(e); }
     setBusy(false);
   };
   const finish = async () => {
@@ -76,16 +77,18 @@ const AdminNotices = () => {
   /** Registra o resultado da pessoa da vez e passa para a próxima. */
   const advance = async (status: 'sent' | 'skipped' | 'out') => {
     if (!notice || !queue || !phone) return;
-    const before = queue;
+    done.current.add(phone);
+    const serverHasMore = queue.remaining > queue.phones.length;
     const rest = queue.phones.slice(1);
     setQueue({ phones: rest, remaining: queue.remaining - 1, sent: queue.sent + (status === 'sent' ? 1 : 0), today: queue.today + (status === 'sent' ? 1 : 0) });
     try {
       if (status === 'out') { await contactsApi.optOut(phone); setTotal((t) => (t === null ? t : t - 1)); } else await contactsApi.mark(notice.id, phone, status);
-      if (rest.length < 2 && before.remaining > before.phones.length) {
+      // busca o próximo lote antes de acabar; quem já foi marcado aqui não volta para a tela
+      if (rest.length <= 10 && serverHasMore) {
         const fresh = await contactsApi.queue(notice.id);
-        setQueue(fresh);
+        setQueue((q) => (q ? { ...q, phones: fresh.phones.filter((p) => !done.current.has(p)) } : fresh));
       }
-    } catch (e) { fail(e); load(); }
+    } catch (e) { done.current.delete(phone); fail(e); load(); }
   };
 
   const removePhone = async (e: React.FormEvent) => {
