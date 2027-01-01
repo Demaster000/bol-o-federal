@@ -1,0 +1,49 @@
+# Limites do bolao no servidor: tudo fica dentro do grupo "sorte", que tem teto de memoria e prioridade menor.
+services:
+  db:
+    cgroup_parent: sorte.slice
+    mem_limit: 1g
+    oom_score_adj: 500
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  auth:
+    cgroup_parent: sorte.slice
+    mem_limit: 256m
+    oom_score_adj: 500
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  rest:
+    cgroup_parent: sorte.slice
+    mem_limit: 256m
+    oom_score_adj: 500
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  realtime:
+    cgroup_parent: sorte.slice
+    mem_limit: 512m
+    oom_score_adj: 500
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  functions:
+    cgroup_parent: sorte.slice
+    mem_limit: 768m
+    oom_score_adj: 500
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    environment:
+      ASAAS_API_KEY: ${ASAAS_API_KEY:-}
+      ASAAS_ENV: ${ASAAS_ENV:-sandbox}
+      ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+  api-gw:
+    cgroup_parent: sorte.slice
+    mem_limit: 256m
+    oom_score_adj: 500
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

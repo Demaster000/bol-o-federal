@@ -1,0 +1,9 @@
+#!/bin/bash
+# Torna administrador uma conta já criada no site.
+set -euo pipefail; read -rp "E-mail da conta que será administradora: " M
+[[ "$M" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "E-mail inválido."; exit 1; }
+R="$(docker exec -i supabase-db psql -v ON_ERROR_STOP=1 -v email="$M" -qtA -U postgres -d postgres <<'FIM'
+with u as (select id from auth.users where lower(email)=lower(:'email')), i as (insert into public.user_roles(user_id,role) select id,'admin' from u on conflict do nothing)
+select count(*) from u;
+FIM
+)"; if [ "$R" = 1 ]; then echo "Pronto. Saia da conta no site e entre de novo."; else echo "Não achei essa conta. Crie a conta no site primeiro."; exit 1; fi

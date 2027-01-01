@@ -1,0 +1,12 @@
+#!/bin/bash
+# Guarda a chave do Asaas no servidor e mostra os dados do webhook. A chave não aparece na tela.
+set -euo pipefail; umask 077; cd /opt/sorte/supabase
+read -rp "Ambiente: digite T para testes (sandbox) ou P para producao: " A; case "${A^^}" in T) A=sandbox B=https://api-sandbox.asaas.com/v3;; P) A=production B=https://api.asaas.com/v3;; *) echo "Opção inválida."; exit 1;; esac
+read -rsp "Cole a chave de API do Asaas e aperte Enter (ela não aparece): " K; echo; K="${K//[[:space:]]/}"
+[[ "$K" =~ ^[A-Za-z0-9_:\$=.+/-]{20,}$ ]] || { echo "Isso não parece uma chave do Asaas."; exit 1; }
+H="$(printf 'access_token: %s\nUser-Agent: BolaoFederal/1.0\n' "$K" | curl -s -m 20 -o /dev/null -w '%{http_code}' -H @- "$B/customers?limit=1" || true)"
+[ "$H" = 200 ] || { echo "O Asaas não aceitou a chave (resposta $H). Confira se ela é do ambiente escolhido. Nada foi mudado."; exit 1; }
+# aspas simples: a chave começa com $ e não pode ser interpretada
+grep -vE '^ASAAS_(API_KEY|ENV)=' .env > .env.novo; printf "ASAAS_API_KEY='%s'\nASAAS_ENV=%s\n" "$K" "$A" >> .env.novo; mv .env.novo .env; chmod 600 .env
+docker compose up -d --wait functions
+printf '\nChave aceita e guardada.\n\nAgora cadastre o webhook no painel do Asaas:\n  URL:   https://sortecompartilhada.com.br/functions/v1/asaas-webhook\n  Token: %s\n  Eventos: todos os de cobranças\n' "$(sed -n 's/^ASAAS_WEBHOOK_TOKEN=//p' .env)"

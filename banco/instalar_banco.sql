@@ -1044,10 +1044,14 @@ CREATE INDEX IF NOT EXISTS idx_unsubscribe_tokens_token ON public.email_unsubscr
 --    To revert: SELECT cron.unschedule('process-email-queue');
 
 -- ===== 20260315223646_c11858ff-96dd-4b46-b5ee-74a21d1ecc63.sql
-INSERT INTO storage.buckets (id, name, public) VALUES ('email-assets', 'email-assets', true) ON CONFLICT (id) DO NOTHING;
-
-CREATE POLICY "Public read access for email assets" ON storage.objects FOR SELECT TO public USING (bucket_id = 'email-assets');
-CREATE POLICY "Service role insert for email assets" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'email-assets');
+-- So onde o servico de arquivos existe (no servidor proprio ele fica desligado; o site nao usa).
+DO $do$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='storage' AND table_name='buckets' AND column_name='public')
+     AND to_regclass('storage.objects') IS NOT NULL THEN
+    EXECUTE $x$INSERT INTO storage.buckets (id, name, public) VALUES ('email-assets', 'email-assets', true) ON CONFLICT (id) DO NOTHING$x$;
+    EXECUTE $x$CREATE POLICY "Public read access for email assets" ON storage.objects FOR SELECT TO public USING (bucket_id = 'email-assets')$x$;
+  END IF;
+END $do$;
 
 -- ===== 20260315224116_5407b719-75aa-4442-9657-012083fad7b8.sql
 CREATE TABLE public.password_reset_codes (

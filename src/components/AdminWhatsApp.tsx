@@ -84,7 +84,7 @@ const AdminWhatsApp = () => {
     const { data: session } = await supabase.auth.getSession();
     const token = session?.session?.access_token;
     const res = await fetch(
-      `https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/whatsapp-send`,
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp-send`,
       {
         method: 'POST',
         headers: {
