@@ -19,7 +19,7 @@ const faqs = [
     items: [
       { q: 'Como funciona o pagamento?', a: 'O pagamento é feito exclusivamente via PIX. Ao comprar cotas, você receberá um QR Code para realizar o pagamento. A confirmação é automática e leva apenas alguns segundos.' },
       { q: 'O QR Code expira?', a: 'Sim, o QR Code PIX é válido por 30 minutos. Após esse período, você precisará gerar um novo.' },
-      { q: 'O pagamento é seguro?', a: 'Sim! Oferecemos PIX e cartão por meio do Asaas. A confirmação ocorre após validação do pagamento.' },
+      { q: 'O pagamento é seguro?', a: 'Sim! O pagamento é feito por PIX, por meio do Asaas, e a confirmação é automática.' },
     ],
   },
   {

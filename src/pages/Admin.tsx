@@ -1,3 +1,4 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
@@ -14,12 +15,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Pencil, Trophy, Users, Ticket, Eye, DollarSign, Trash2, MessageSquare, Download, Copy, BarChart3 } from 'lucide-react';
+import { Plus, Pencil, Trophy, Users, Ticket, DollarSign, Trash2, MessageSquare, Download, Copy, BarChart3, MoreVertical, Send, Lock, LockOpen } from 'lucide-react';
 import AdminClaims from '@/components/AdminClaims';
 import AdminWhatsApp from '@/components/AdminWhatsApp';
 import AdminPix from '@/components/AdminPix';
 import AdminMetrics from '@/components/AdminMetrics';
 import AdminUsers from '@/components/AdminUsers';
+import AdminSummary from '@/components/AdminSummary';
+import PoolGames from '@/components/PoolGames';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { gamesFromText, readGames } from '@/lib/games';
 import { Navigate } from 'react-router-dom';
 
 type PoolWithType = Tables<'pools'> & { lottery_types: Tables<'lottery_types'> | null };
@@ -34,6 +39,19 @@ const DEFAULT_DESCRIPTION = `📋 COMO PARTICIPAR:
 5️⃣ Pronto! Suas cotas estão garantidas! 🎉
 
 🍀 Boa sorte a todos!`;
+
+const EMPTY_FORM = {
+  lottery_type_id: '',
+  title: '',
+  description: DEFAULT_DESCRIPTION,
+  price_per_quota: '',
+  prize_amount: '',
+  draw_date: '',
+  unlimited_quotas: false,
+  total_quotas: '100',
+  games: '',
+  receipt_url: '',
+};
 
 const Admin = () => {
   const { user, isAdmin, loading: authLoading } = useAuth();
@@ -50,16 +68,8 @@ const Admin = () => {
   const [poolPurchases, setPoolPurchases] = useState<PurchaseWithProfile[]>([]);
 
   // Form state
-  const [form, setForm] = useState({
-    lottery_type_id: '',
-    title: '',
-    description: DEFAULT_DESCRIPTION,
-    price_per_quota: '',
-    prize_amount: '',
-    draw_date: '',
-    unlimited_quotas: false,
-    total_quotas: '100',
-  });
+  const [tab, setTab] = useState('pools');
+  const [form, setForm] = useState(EMPTY_FORM);
   const [resultText, setResultText] = useState('');
   const [prizeAmount, setPrizeAmount] = useState('');
   const [formLoading, setFormLoading] = useState(false);
@@ -94,7 +104,7 @@ const Admin = () => {
 
       const totalQuotas = poolPurchases.reduce((s, p) => s + p.quantity, 0);
       const totalPaid = poolPurchases.reduce((s, p) => s + p.total_paid, 0);
-      doc.text(`Total de cotas: ${totalQuotas}  |  Valor total: R$ ${totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, margin, y);
+      doc.text(`Total de cotas: ${totalQuotas}  |  Valor total: ${brl(totalPaid)}`, margin, y);
       y += 10;
 
       // Build headers & column configs
@@ -158,7 +168,7 @@ const Admin = () => {
           name: p.profile_name ?? 'Usuário',
           phone: p.profile_phone ?? '—',
           quotas: String(p.quantity),
-          paid: `R$ ${p.total_paid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+          paid: `${brl(p.total_paid)}`,
           date: new Date(p.created_at!).toLocaleDateString('pt-BR'),
         };
 
@@ -200,116 +210,102 @@ const Admin = () => {
   if (authLoading) return null;
   if (!user || !isAdmin) return <Navigate to="/" replace />;
 
-  const handleCreatePool = async () => {
-    if (!form.lottery_type_id || !form.title || !form.price_per_quota || !form.prize_amount) {
-      toast({ title: 'Erro', description: 'Preencha todos os campos obrigatórios.', variant: 'destructive' });
-      return;
-    }
-    const priceVal = parseFloat(form.price_per_quota);
-    const prizeVal = parseFloat(form.prize_amount);
-    const totalQuotasVal = parseInt(form.total_quotas);
+  // "1.234,56" ou "1234.56"
+  const money = (t: string) => parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
 
-    if (isNaN(priceVal) || priceVal <= 0) {
-      toast({ title: 'Erro', description: 'Valor por cota inválido.', variant: 'destructive' });
-      return;
-    }
-    if (isNaN(prizeVal) || prizeVal < 0) {
-      toast({ title: 'Erro', description: 'Prêmio estimado inválido.', variant: 'destructive' });
-      return;
-    }
-    if (!form.unlimited_quotas && (isNaN(totalQuotasVal) || totalQuotasVal <= 0)) {
-      toast({ title: 'Erro', description: 'Total de cotas inválido.', variant: 'destructive' });
-      return;
-    }
-
-    setFormLoading(true);
-    // Append BRT timezone offset (-03:00) so DB stores correct UTC
-    const drawDateUTC = form.draw_date ? `${form.draw_date}:00-03:00` : null;
-    const { data: newPool, error } = await supabase.from('pools').insert({
+  /** Confere o formulário de criar e editar. Devolve null (e avisa) se algo estiver errado. */
+  const readForm = () => {
+    const price = money(form.price_per_quota), prize = money(form.prize_amount), total = parseInt(form.total_quotas), link = form.receipt_url.trim();
+    const problem =
+      !form.lottery_type_id ? 'Escolha a modalidade.'
+      : !form.title.trim() ? 'Informe o título.'
+      : !(price > 0) ? 'Informe o valor da cota.'
+      : !(prize >= 0) ? 'Informe o prêmio estimado.'
+      : !form.unlimited_quotas && !(total > 0) ? 'Informe o total de cotas.'
+      : link && !/^https:\/\//i.test(link) ? 'O link do comprovante deve começar com https://'
+      : '';
+    if (problem) { toast({ title: 'Confira o formulário', description: problem, variant: 'destructive' }); return null; }
+    return {
       lottery_type_id: form.lottery_type_id,
-      title: form.title,
+      title: form.title.trim(),
       description: form.description || null,
-      price_per_quota: priceVal,
-      prize_amount: prizeVal,
-      draw_date: drawDateUTC,
+      price_per_quota: Math.round(price * 100) / 100,
+      prize_amount: prize,
+      draw_date: form.draw_date ? `${form.draw_date}:00-03:00` : null, // horário de Brasília
       unlimited_quotas: form.unlimited_quotas,
-      total_quotas: form.unlimited_quotas ? 999999 : totalQuotasVal,
-    }).select().single();
+      total_quotas: form.unlimited_quotas ? 999999 : total,
+      numbers: gamesFromText(form.games),
+      receipt_url: link || null,
+    };
+  };
+
+  const notifyNewPool = async (pool: Tables<'pools'>) => {
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp-send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.session?.access_token}` },
+        body: JSON.stringify({
+          type: 'new_pool',
+          data: { id: pool.id, title: pool.title, price: pool.price_per_quota, prize: pool.prize_amount, draw_date: pool.draw_date, lottery_type_name: lotteryTypes.find((l) => l.id === pool.lottery_type_id)?.name },
+        }),
+      });
+    } catch (err) {
+      console.error('WhatsApp notification error:', err);
+    }
+  };
+
+  const handleStatus = async (pool: PoolWithType, status: 'open' | 'closed', message: string) => {
+    const { error } = await supabase.from('pools').update({ status }).eq('id', pool.id);
+    if (error) return toast({ title: 'Não deu certo', description: error.message, variant: 'destructive' });
+    toast({ title: message });
+    if (pool.status === 'draft') notifyNewPool(pool);
+    fetchData();
+  };
+
+  const copyParticipants = async () => {
+    const byUser = new Map<string, { name: string; quotas: number }>();
+    poolPurchases.forEach((p) => {
+      const parts = (p.profile_name ?? 'Participante').trim().split(/\s+/);
+      const name = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
+      byUser.set(p.user_id, { name, quotas: (byUser.get(p.user_id)?.quotas ?? 0) + p.quantity });
+    });
+    const list = [...byUser.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const text = `*${selectedPool?.title}*\nParticipantes: ${list.length} • Cotas: ${list.reduce((s, x) => s + x.quotas, 0)}\n\n${list.map((x, i) => `${i + 1}. ${x.name} - ${x.quotas} ${x.quotas === 1 ? 'cota' : 'cotas'}`).join('\n')}`;
+    await navigator.clipboard.writeText(text);
+    toast({ title: 'Lista copiada', description: 'Cole no grupo do WhatsApp.' });
+  };
+
+  const handleCreatePool = async (publish: boolean) => {
+    const values = readForm();
+    if (!values) return;
+    setFormLoading(true);
+    const { data: newPool, error } = await supabase.from('pools').insert({ ...values, status: publish ? 'open' : 'draft' }).select().single();
     
     setFormLoading(false);
     if (error) {
       console.error('Create pool error:', error);
       toast({ title: 'Erro', description: `Não foi possível criar o bolão: ${error.message}`, variant: 'destructive' });
     } else {
-      toast({ title: 'Bolão criado!' });
-      // Trigger WhatsApp notification for new pool
-      if (newPool) {
-        try {
-          const { data: session } = await supabase.auth.getSession();
-          const token = session?.session?.access_token;
-          fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp-send`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ 
-              type: 'new_pool', 
-              data: { 
-                id: newPool.id, 
-                title: form.title, 
-                price: parseFloat(form.price_per_quota), 
-                prize: parseFloat(form.prize_amount), 
-                draw_date: form.draw_date 
-              } 
-            }),
-          }).catch(console.error);
-        } catch (err) {
-          console.error('WhatsApp notification error:', err);
-        }
-      }
+      toast({ title: publish ? 'Bolão publicado!' : 'Rascunho salvo', description: publish ? undefined : 'Só você vê. Publique quando estiver pronto.' });
+      if (publish && newPool) notifyNewPool(newPool);
       setCreateOpen(false);
-      setForm({ lottery_type_id: '', title: '', description: DEFAULT_DESCRIPTION, price_per_quota: '', prize_amount: '', draw_date: '', unlimited_quotas: false, total_quotas: '100' });
+      setForm(EMPTY_FORM);
       fetchData();
     }
   };
 
   const resetForm = () => {
-    setForm({ lottery_type_id: '', title: '', description: DEFAULT_DESCRIPTION, price_per_quota: '', prize_amount: '', draw_date: '', unlimited_quotas: false, total_quotas: '100' });
+    setForm(EMPTY_FORM);
     setIsEditing(false);
   };
 
   const handleEditPool = async () => {
-    if (!selectedPool || !form.title || !form.price_per_quota || !form.prize_amount) {
-      toast({ title: 'Erro', description: 'Preencha todos os campos obrigatórios.', variant: 'destructive' });
-      return;
-    }
-    const priceVal = parseFloat(form.price_per_quota);
-    const prizeVal = parseFloat(form.prize_amount);
-    const totalQuotasVal = parseInt(form.total_quotas);
-
-    if (isNaN(priceVal) || priceVal <= 0) {
-      toast({ title: 'Erro', description: 'Valor por cota inválido.', variant: 'destructive' });
-      return;
-    }
-    if (isNaN(prizeVal) || prizeVal < 0) {
-      toast({ title: 'Erro', description: 'Prêmio estimado inválido.', variant: 'destructive' });
-      return;
-    }
-    if (!form.unlimited_quotas && (isNaN(totalQuotasVal) || totalQuotasVal <= 0)) {
-      toast({ title: 'Erro', description: 'Total de cotas inválido.', variant: 'destructive' });
-      return;
-    }
-
+    if (!selectedPool) return;
+    const values = readForm();
+    if (!values) return;
     setFormLoading(true);
-    // Append BRT timezone offset (-03:00) so DB stores correct UTC
-    const drawDateUTC = form.draw_date ? `${form.draw_date}:00-03:00` : null;
-    const { error } = await supabase.from('pools').update({
-      title: form.title,
-      description: form.description || null,
-      price_per_quota: priceVal,
-      prize_amount: prizeVal,
-      draw_date: drawDateUTC,
-      unlimited_quotas: form.unlimited_quotas,
-      total_quotas: form.unlimited_quotas ? 999999 : totalQuotasVal,
-    }).eq('id', selectedPool.id);
+    const { error } = await supabase.from('pools').update(values).eq('id', selectedPool.id);
     setFormLoading(false);
 
     if (error) {
@@ -343,6 +339,8 @@ const Admin = () => {
       draw_date: drawDateBRT,
       unlimited_quotas: pool.unlimited_quotas || false,
       total_quotas: String(pool.total_quotas || '100'),
+      games: readGames(pool.numbers).map((g) => g.join(' ')).join('\n'),
+      receipt_url: pool.receipt_url ?? '',
     });
     setIsEditing(true);
     setEditOpen(true);
@@ -355,21 +353,13 @@ const Admin = () => {
       return;
     }
 
-    // Build update payload carefully
-    const updateData: Record<string, any> = {
-      result: { numbers: resultText.trim() },
-      status: 'drawn',
-    };
-
-    // Only include prize_amount if the user provided a valid number
-    if (prizeAmount.trim()) {
-      const prizeVal = parseFloat(prizeAmount);
-      if (isNaN(prizeVal) || prizeVal < 0) {
-        toast({ title: 'Erro', description: 'Valor do prêmio inválido.', variant: 'destructive' });
-        return;
-      }
-      updateData.prize_amount = prizeVal;
+    // O prêmio estimado não pode virar prêmio real por esquecimento: o valor é sempre informado aqui
+    const prizeVal = money(prizeAmount.trim());
+    if (!(prizeVal >= 0)) {
+      toast({ title: 'Informe o prêmio', description: 'Digite quanto o bolão recebeu. Se não ganhou, digite 0.', variant: 'destructive' });
+      return;
     }
+    const updateData = { result: { numbers: resultText.trim() }, status: 'drawn', prize_amount: prizeVal };
 
     setFormLoading(true);
     const { error } = await supabase.from('pools').update(updateData).eq('id', selectedPool.id);
@@ -404,7 +394,7 @@ const Admin = () => {
         fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp-send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ type: 'result', data: { title: selectedPool.title, numbers: resultText.trim(), prize: prizeAmount || selectedPool.prize_amount } }),
+          body: JSON.stringify({ type: 'result', data: { title: selectedPool.title, numbers: resultText.trim(), prize: prizeVal } }),
         }).catch(console.error);
       } catch {}
       setResultOpen(false);
@@ -444,12 +434,6 @@ const Admin = () => {
     setDetailOpen(true);
   };
 
-  const handleClosePool = async (pool: PoolWithType) => {
-    await supabase.from('pools').update({ status: 'closed' }).eq('id', pool.id);
-    fetchData();
-    toast({ title: 'Bolão fechado para novas compras.' });
-  };
-
   const handleDeletePool = async (pool: PoolWithType) => {
     if (!window.confirm(`Tem certeza que deseja excluir o bolão "${pool.title}"? Esta ação não pode ser desfeita.`)) {
       return;
@@ -470,33 +454,111 @@ const Admin = () => {
 
   const handleDuplicatePool = async (pool: PoolWithType) => {
     setFormLoading(true);
-    const { error } = await supabase.from('pools').insert({
+    const { data: copy, error } = await supabase.from('pools').insert({
+      status: 'draft',
       lottery_type_id: pool.lottery_type_id,
-      title: `${pool.title} (Cópia)`,
+      title: pool.title,
       description: pool.description,
       price_per_quota: pool.price_per_quota,
       prize_amount: pool.prize_amount,
       draw_date: null,
       unlimited_quotas: pool.unlimited_quotas,
       total_quotas: pool.total_quotas,
-    });
+    }).select('*, lottery_types(*)').single();
     setFormLoading(false);
     if (error) {
       toast({ title: 'Erro', description: `Falha ao duplicar: ${error.message}`, variant: 'destructive' });
     } else {
-      toast({ title: 'Bolão duplicado com sucesso!' });
+      toast({ title: 'Rascunho criado', description: 'Confira o título e a data do sorteio antes de publicar.' });
       fetchData();
+      handleOpenEditDialog(copy as PoolWithType);
     }
   };
 
   const statusLabel: Record<string, string> = {
-    open: 'Aberto', closed: 'Fechado', drawn: 'Sorteado', paid: 'Pago',
+    draft: 'Rascunho', open: 'Aberto', closed: 'Fechado', drawn: 'Sorteado', paid: 'Pago',
   };
 
   const statusColor: Record<string, string> = {
-    open: 'bg-primary/20 text-primary', closed: 'bg-secondary/20 text-secondary',
+    draft: 'bg-muted text-foreground', open: 'bg-primary/20 text-primary', closed: 'bg-secondary/20 text-secondary',
     drawn: 'bg-accent text-accent-foreground', paid: 'bg-muted text-muted-foreground',
   };
+
+  const formFields = (
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label>Modalidade *</Label>
+                <Select value={form.lottery_type_id} onValueChange={(v) => setForm({ ...form, lottery_type_id: v })}>
+                  <SelectTrigger className="bg-muted">
+                    <SelectValue placeholder="Selecione a modalidade" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {lotteryTypes.filter(lt => lt.active).map((lt) => (
+                      <SelectItem key={lt.id} value={lt.id}>{lt.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Título *</Label>
+                <Input className="bg-muted" placeholder="Ex: Mega-Sena Concurso 2700" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Descrição</Label>
+                <Textarea className="bg-muted" rows={5} placeholder="Detalhes do bolão..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Valor por cota (R$) *</Label>
+                  <Input className="bg-muted" inputMode="decimal" placeholder="10,00" value={form.price_per_quota} onChange={(e) => setForm({ ...form, price_per_quota: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Prêmio estimado (R$) *</Label>
+                  <Input className="bg-muted" inputMode="decimal" placeholder="130000000" value={form.prize_amount} onChange={(e) => setForm({ ...form, prize_amount: e.target.value })} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Data do sorteio</Label>
+                <Input className="bg-muted" type="datetime-local" value={form.draw_date} onChange={(e) => setForm({ ...form, draw_date: e.target.value })} />
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/30">
+                <div className="space-y-0.5">
+                  <Label>Cotas Ilimitadas</Label>
+                  <p className="text-xs text-muted-foreground">Permite vendas sem limite de estoque.</p>
+                </div>
+                <Switch 
+                  checked={form.unlimited_quotas} 
+                  onCheckedChange={(v) => setForm({ ...form, unlimited_quotas: v })} 
+                />
+              </div>
+
+              {!form.unlimited_quotas && (
+                <div className="space-y-2">
+                  <Label>Total de Cotas *</Label>
+                  <Input 
+                    className="bg-muted" 
+                    type="number" 
+                    placeholder="100" 
+                    value={form.total_quotas} 
+                    onChange={(e) => setForm({ ...form, total_quotas: e.target.value })} 
+                  />
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="pool-games">Jogos do bolão</Label>
+                <Textarea id="pool-games" className="bg-muted font-mono" rows={5} placeholder={'Um jogo por linha:\n04 12 23 31 45 59\n07 11 20 33 48 60'} value={form.games} onChange={(e) => setForm({ ...form, games: e.target.value })} />
+                <p className="text-xs text-muted-foreground">
+                  {gamesFromText(form.games)?.games.length ?? 0} jogos. Ficam visíveis no site, e os acertos são marcados quando você publica o resultado. Pode preencher depois.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pool-receipt">Link do comprovante das apostas</Label>
+                <Input id="pool-receipt" className="bg-muted" inputMode="url" placeholder="https://..." value={form.receipt_url} onChange={(e) => setForm({ ...form, receipt_url: e.target.value })} />
+                <p className="text-xs text-muted-foreground">Foto ou PDF no Google Drive, por exemplo, com acesso para qualquer pessoa com o link. Qualquer visitante poderá abrir.</p>
+              </div>
+            </div>
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -506,32 +568,34 @@ const Admin = () => {
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
             Painel <span className="text-gradient-gold">Admin</span>
           </h1>
-          <Button onClick={() => setCreateOpen(true)} size="sm" className="bg-gradient-green hover:opacity-90 text-primary-foreground shrink-0">
+          <Button onClick={() => { resetForm(); setCreateOpen(true); }} size="sm" className="bg-gradient-green hover:opacity-90 text-primary-foreground shrink-0">
             <Plus className="mr-1 h-4 w-4" /> <span className="hidden sm:inline">Novo Bolão</span><span className="sm:hidden">Novo</span>
           </Button>
         </div>
 
-        <Tabs defaultValue="pools" className="space-y-4 sm:space-y-6">
+        <AdminSummary pools={pools} onOpen={setTab} />
+
+        <Tabs value={tab} onValueChange={setTab} className="space-y-4 sm:space-y-6">
           <TabsList className="bg-muted grid grid-cols-4 sm:grid-cols-7 h-auto gap-1 p-1 overflow-x-auto">
-            <TabsTrigger value="pools" className="text-[11px] sm:text-sm py-2 data-[state=active]:bg-background">Bolões</TabsTrigger>
-            <TabsTrigger value="metrics" className="text-[11px] sm:text-sm py-2 data-[state=active]:bg-background">
+            <TabsTrigger value="pools" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">Bolões</TabsTrigger>
+            <TabsTrigger value="metrics" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
               <BarChart3 className="mr-1 h-3 w-3 hidden sm:inline" />Métricas
             </TabsTrigger>
-            <TabsTrigger value="users" className="text-[11px] sm:text-sm py-2 data-[state=active]:bg-background">
+            <TabsTrigger value="users" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
               <Users className="mr-1 h-3 w-3 hidden sm:inline" />Usuários
             </TabsTrigger>
-            <TabsTrigger value="claims" className="text-[11px] sm:text-sm py-2 data-[state=active]:bg-background">
+            <TabsTrigger value="claims" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
               <DollarSign className="mr-1 h-3 w-3 hidden sm:inline" />Pagamentos
             </TabsTrigger>
-            <TabsTrigger value="lotteries" className="text-[11px] sm:text-sm py-2 data-[state=active]:bg-background">Modalidades</TabsTrigger>
-            <TabsTrigger value="pix-settings" className="text-[11px] sm:text-sm py-2 data-[state=active]:bg-background">PIX</TabsTrigger>
-            <TabsTrigger value="whatsapp" className="text-[11px] sm:text-sm py-2 data-[state=active]:bg-background">
+            <TabsTrigger value="lotteries" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">Modalidades</TabsTrigger>
+            <TabsTrigger value="pix-settings" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">PIX</TabsTrigger>
+            <TabsTrigger value="whatsapp" className="text-xs sm:text-sm py-2.5 data-[state=active]:bg-background">
               <MessageSquare className="mr-1 h-3 w-3 hidden sm:inline" />WhatsApp
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="pools">
-            <div className="grid gap-4">
+            <div className="space-y-4">
               {pools.map((pool, i) => (
                 <motion.div
                   key={pool.id}
@@ -548,48 +612,49 @@ const Admin = () => {
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-muted-foreground">
-                      {pool.lottery_types?.name} • R$ {pool.price_per_quota.toFixed(2)}/cota •{' '}
+                      {pool.lottery_types?.name} • {brl(pool.price_per_quota)}/cota •{' '}
                       {pool.sold_quotas ?? 0} vendidas
-                      {pool.prize_amount ? ` • Prêmio: R$ ${Number(pool.prize_amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : ''}
+                      {pool.prize_amount ? ` • Prêmio: ${brl(Number(pool.prize_amount))}` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border">
-                    <Button variant="outline" size="sm" className="text-xs h-8" onClick={() => handleViewPurchases(pool)}>
-                      <Eye className="mr-1 h-3 w-3" /> Detalhes
-                    </Button>
-                    <Button variant="outline" size="sm" className="text-xs h-8" onClick={() => handleOpenEditDialog(pool)}>
-                      <Pencil className="mr-1 h-3 w-3" /> Editar
-                    </Button>
-                    {pool.status === 'open' && (
-                      <Button variant="outline" size="sm" className="text-xs h-8" onClick={() => handleClosePool(pool)}>
-                        Fechar
+                  <div className="flex items-center gap-1.5 border-t border-border pt-3 [&>button]:px-3">
+                    {pool.status === 'draft' ? (
+                      <Button className="bg-gradient-green text-primary-foreground hover:opacity-90" onClick={() => handleStatus(pool, 'open', 'Bolão publicado!')}>
+                        <Send className="mr-2 h-4 w-4" /> Publicar
+                      </Button>
+                    ) : (
+                      <Button variant="outline" onClick={() => handleViewPurchases(pool)}>
+                        <Users className="mr-2 h-4 w-4" /> Participantes
                       </Button>
                     )}
                     {(pool.status === 'open' || pool.status === 'closed') && (
                       <Button
-                        size="sm"
-                        className="bg-gradient-gold text-secondary-foreground hover:opacity-90 text-xs h-8"
+                        variant="outline"
                         onClick={() => {
                           setSelectedPool(pool);
-                          setPrizeAmount(pool.prize_amount ? String(pool.prize_amount) : '');
+                          setResultText('');
+                          setPrizeAmount('');
                           setResultOpen(true);
                         }}
                       >
-                        <Trophy className="mr-1 h-3 w-3" /> Resultado
+                        <Trophy className="mr-2 h-4 w-4" /> Resultado
                       </Button>
                     )}
-                    <Button variant="outline" size="sm" className="text-xs h-8" onClick={() => handleDuplicatePool(pool)} disabled={formLoading}>
-                      <Copy className="mr-1 h-3 w-3" /> Duplicar
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      className="text-xs h-8"
-                      onClick={() => handleDeletePool(pool)}
-                      disabled={formLoading}
-                    >
-                      <Trash2 className="mr-1 h-3 w-3" /> Excluir
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="ml-auto" aria-label={`Mais opções de ${pool.title}`}><MoreVertical className="h-5 w-5" /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56 border-border bg-card [&_[role=menuitem]]:min-h-10">
+                        <DropdownMenuItem onSelect={() => handleOpenEditDialog(pool)}><Pencil className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => handleDuplicatePool(pool)} disabled={formLoading}><Copy className="mr-2 h-4 w-4" /> Duplicar</DropdownMenuItem>
+                        {pool.status === 'open' && <DropdownMenuItem onSelect={() => handleStatus(pool, 'closed', 'Vendas encerradas.')}><Lock className="mr-2 h-4 w-4" /> Encerrar vendas</DropdownMenuItem>}
+                        {pool.status === 'closed' && <DropdownMenuItem onSelect={() => handleStatus(pool, 'open', 'Vendas reabertas.')}><LockOpen className="mr-2 h-4 w-4" /> Reabrir vendas</DropdownMenuItem>}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => handleDeletePool(pool)} disabled={formLoading || (pool.sold_quotas ?? 0) > 0} className="text-red-400 focus:text-red-300">
+                          <Trash2 className="mr-2 h-4 w-4" /> {(pool.sold_quotas ?? 0) > 0 ? 'Tem vendas: não pode excluir' : 'Excluir'}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </motion.div>
               ))}
@@ -651,72 +716,13 @@ const Admin = () => {
             <DialogDescription className="text-muted-foreground text-xs sm:text-sm">Preencha os dados para criar um novo bolão.</DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto pr-4">
-            <div className="space-y-4 py-2">
-              <div className="space-y-2">
-                <Label>Modalidade *</Label>
-                <Select value={form.lottery_type_id} onValueChange={(v) => setForm({ ...form, lottery_type_id: v })}>
-                  <SelectTrigger className="bg-muted">
-                    <SelectValue placeholder="Selecione a modalidade" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {lotteryTypes.filter(lt => lt.active).map((lt) => (
-                      <SelectItem key={lt.id} value={lt.id}>{lt.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Título *</Label>
-                <Input className="bg-muted" placeholder="Ex: Mega-Sena Concurso 2700" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Descrição</Label>
-                <Textarea className="bg-muted" placeholder="Detalhes do bolão..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Valor por cota (R$) *</Label>
-                  <Input className="bg-muted" type="number" step="0.01" min="0.01" placeholder="10.00" value={form.price_per_quota} onChange={(e) => setForm({ ...form, price_per_quota: e.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label>Prêmio estimado (R$) *</Label>
-                  <Input className="bg-muted" type="number" step="0.01" min="0" placeholder="130000000" value={form.prize_amount} onChange={(e) => setForm({ ...form, prize_amount: e.target.value })} />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Data do sorteio</Label>
-                <Input className="bg-muted" type="datetime-local" value={form.draw_date} onChange={(e) => setForm({ ...form, draw_date: e.target.value })} />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/30">
-                <div className="space-y-0.5">
-                  <Label>Cotas Ilimitadas</Label>
-                  <p className="text-xs text-muted-foreground">Permite vendas sem limite de estoque.</p>
-                </div>
-                <Switch 
-                  checked={form.unlimited_quotas} 
-                  onCheckedChange={(v) => setForm({ ...form, unlimited_quotas: v })} 
-                />
-              </div>
-
-              {!form.unlimited_quotas && (
-                <div className="space-y-2">
-                  <Label>Total de Cotas *</Label>
-                  <Input 
-                    className="bg-muted" 
-                    type="number" 
-                    placeholder="100" 
-                    value={form.total_quotas} 
-                    onChange={(e) => setForm({ ...form, total_quotas: e.target.value })} 
-                  />
-                </div>
-              )}
-            </div>
+            {formFields}
           </div>
-          <DialogFooter className="mt-6 border-t border-border pt-4">
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button>
-            <Button onClick={handleCreatePool} disabled={formLoading} className="bg-gradient-green hover:opacity-90 text-primary-foreground">
-              {formLoading ? 'Criando...' : 'Criar Bolão'}
+          <DialogFooter className="mt-4 gap-2 border-t border-border pt-4 sm:gap-0">
+            
+            <Button variant="outline" onClick={() => handleCreatePool(false)} disabled={formLoading}>Salvar rascunho</Button>
+            <Button onClick={() => handleCreatePool(true)} disabled={formLoading} className="bg-gradient-green hover:opacity-90 text-primary-foreground">
+              {formLoading ? 'Salvando...' : 'Publicar'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -737,14 +743,15 @@ const Admin = () => {
                 <Label>Números sorteados *</Label>
                 <Input className="bg-muted" placeholder="Ex: 05 - 12 - 23 - 34 - 45 - 56" value={resultText} onChange={(e) => setResultText(e.target.value)} />
               </div>
+              {selectedPool && resultText.trim() && <PoolGames key={selectedPool.id} pool={selectedPool} lotteryName={selectedPool.lottery_types?.name ?? ''} result={resultText} startOpen />}
               <div className="space-y-2">
-                <Label>Prêmio (R$)</Label>
-                <Input className="bg-muted" type="number" step="0.01" placeholder={selectedPool?.prize_amount ? String(selectedPool.prize_amount) : '0.00'} value={prizeAmount} onChange={(e) => setPrizeAmount(e.target.value)} />
-                <p className="text-xs text-muted-foreground">Deixe em branco para manter o valor atual.</p>
+                <Label>Prêmio total recebido pelo bolão (R$)</Label>
+                <Input className="bg-muted" inputMode="decimal" placeholder="0,00" value={prizeAmount} onChange={(e) => setPrizeAmount(e.target.value)} />
+                <p className="text-xs text-muted-foreground">Obrigatório. Use 0 se o bolão não ganhou. Cada participante verá a parte dele, já sem a taxa de 10%.</p>
               </div>
             </div>
           </div>
-          <DialogFooter className="mt-6 border-t border-border pt-4">
+          <DialogFooter className="mt-4 gap-2 border-t border-border pt-4 sm:gap-0">
             <Button variant="outline" onClick={() => setResultOpen(false)}>Cancelar</Button>
             <Button onClick={handlePublishResult} disabled={formLoading} className="bg-gradient-gold text-secondary-foreground hover:opacity-90">
               {formLoading ? 'Publicando...' : 'Publicar Resultado'}
@@ -757,7 +764,7 @@ const Admin = () => {
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="bg-card border-border w-[95vw] max-w-lg max-h-[85vh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
-            <DialogTitle className="font-display text-lg sm:text-xl">Detalhes do Bolão</DialogTitle>
+            <DialogTitle className="font-display text-lg sm:text-xl">Participantes do bolão</DialogTitle>
             <DialogDescription className="text-muted-foreground text-xs sm:text-sm">Informações e participantes do bolão.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -765,7 +772,7 @@ const Admin = () => {
               <p className="font-display font-bold text-foreground text-sm sm:text-base">{selectedPool?.title}</p>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 {selectedPool?.sold_quotas ?? 0} cotas vendidas •
-                R$ {((selectedPool?.sold_quotas ?? 0) * (selectedPool?.price_per_quota ?? 0)).toFixed(2)} arrecadado
+                {brl(((selectedPool?.sold_quotas ?? 0) * (selectedPool?.price_per_quota ?? 0)))} arrecadado
               </p>
               {selectedPool?.result && (
                 <p className="text-xs sm:text-sm font-medium text-primary">
@@ -798,7 +805,11 @@ const Admin = () => {
                     </label>
                   ))}
                 </div>
-                <Button size="sm" variant="outline" className="w-full text-xs h-8" onClick={exportParticipants}>
+                <Button className="w-full" onClick={copyParticipants}>
+                  <Copy className="mr-2 h-4 w-4" /> Copiar lista para o grupo
+                </Button>
+                <p className="text-xs text-muted-foreground">A lista leva só o primeiro nome, a inicial do sobrenome e as cotas.</p>
+                <Button variant="outline" className="w-full" onClick={exportParticipants}>
                   <Download className="mr-1 h-3 w-3" /> Exportar PDF
                 </Button>
               </div>
@@ -828,7 +839,7 @@ const Admin = () => {
                       <p className="flex items-center gap-1 text-xs">
                         <Ticket className="h-3 w-3" /> {p.quantity} cota(s)
                       </p>
-                      <p className="text-[10px] sm:text-xs text-muted-foreground">R$ {p.total_paid.toFixed(2)}</p>
+                      <p className="text-[10px] sm:text-xs text-muted-foreground">{brl(p.total_paid)}</p>
                     </div>
                   </div>
                 ))}
@@ -849,69 +860,9 @@ const Admin = () => {
             <DialogDescription className="text-muted-foreground text-xs sm:text-sm">Atualize os dados do bolão.</DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto pr-4">
-            <div className="space-y-4 py-2">
-              <div className="space-y-2">
-                <Label>Modalidade *</Label>
-                <Select value={form.lottery_type_id} onValueChange={(v) => setForm({ ...form, lottery_type_id: v })}>
-                  <SelectTrigger className="bg-muted">
-                    <SelectValue placeholder="Selecione a modalidade" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {lotteryTypes.filter(lt => lt.active).map((lt) => (
-                      <SelectItem key={lt.id} value={lt.id}>{lt.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Título *</Label>
-                <Input className="bg-muted" placeholder="Ex: Mega-Sena Concurso 2700" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Descrição</Label>
-                <Textarea className="bg-muted" placeholder="Detalhes do bolão..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Valor por cota (R$) *</Label>
-                  <Input className="bg-muted" type="number" step="0.01" min="0.01" placeholder="10.00" value={form.price_per_quota} onChange={(e) => setForm({ ...form, price_per_quota: e.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label>Prêmio estimado (R$) *</Label>
-                  <Input className="bg-muted" type="number" step="0.01" min="0" placeholder="130000000" value={form.prize_amount} onChange={(e) => setForm({ ...form, prize_amount: e.target.value })} />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Data do sorteio</Label>
-                <Input className="bg-muted" type="datetime-local" value={form.draw_date} onChange={(e) => setForm({ ...form, draw_date: e.target.value })} />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/30">
-                <div className="space-y-0.5">
-                  <Label>Cotas Ilimitadas</Label>
-                  <p className="text-xs text-muted-foreground">Permite vendas sem limite de estoque.</p>
-                </div>
-                <Switch 
-                  checked={form.unlimited_quotas} 
-                  onCheckedChange={(v) => setForm({ ...form, unlimited_quotas: v })} 
-                />
-              </div>
-
-              {!form.unlimited_quotas && (
-                <div className="space-y-2">
-                  <Label>Total de Cotas *</Label>
-                  <Input 
-                    className="bg-muted" 
-                    type="number" 
-                    placeholder="100" 
-                    value={form.total_quotas} 
-                    onChange={(e) => setForm({ ...form, total_quotas: e.target.value })} 
-                  />
-                </div>
-              )}
-            </div>
+            {formFields}
           </div>
-          <DialogFooter className="mt-6 border-t border-border pt-4">
+          <DialogFooter className="mt-4 gap-2 border-t border-border pt-4 sm:gap-0">
             <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>Cancelar</Button>
             <Button onClick={handleEditPool} disabled={formLoading} className="bg-gradient-green hover:opacity-90 text-primary-foreground">
               {formLoading ? 'Atualizando...' : 'Atualizar Bolão'}

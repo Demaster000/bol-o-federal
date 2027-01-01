@@ -1,203 +1,114 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { ChevronDown, ChevronUp, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Calendar, Trophy, TrendingUp, ChevronDown, ChevronUp } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
 import { Tables } from '@/integrations/supabase/types';
-import CountdownTimer from '@/components/CountdownTimer';
+import PoolGames from '@/components/PoolGames';
 import ShareButtons from '@/components/ShareButtons';
 import { formatPrize } from '@/lib/formatPrize';
+import { brl } from '@/lib/money';
 
 interface PoolCardProps {
   pool: Tables<'pools'> & { lottery_types: Tables<'lottery_types'> | null };
   onBuy: (pool: Tables<'pools'>) => void;
-  onEdit?: (pool: Tables<'pools'> & { lottery_types: Tables<'lottery_types'> | null }) => void;
 }
 
 const LOTTERY_COLORS: Record<string, string> = {
   'Mega-Sena': 'from-[#209869] to-[#1a7a54]',
   'Lotofácil': 'from-[#930089] to-[#6d0066]',
   'Quina': 'from-[#260085] to-[#1a005c]',
-  'Lotomania': 'from-[#F78100] to-[#c56800]',
+  'Lotomania': 'from-[#c56800] to-[#9c5200]',
   'Dupla Sena': 'from-[#A61324] to-[#7d0e1b]',
-  'Timemania': 'from-[#00c437] to-[#009a2b]',
-  'Dia de Sorte': 'from-[#CB8833] to-[#a16c28]',
-  'Super Sete': 'from-[#A0CF1B] to-[#7fa316]',
+  'Timemania': 'from-[#00852a] to-[#006b21]',
+  'Dia de Sorte': 'from-[#96621f] to-[#7a4f18]',
+  'Super Sete': 'from-[#5f7f0c] to-[#4b6509]',
   '+Milionária': 'from-[#002561] to-[#001a45]',
-  'Federal': 'from-[#00838F] to-[#006570]',
+  'Federal': 'from-[#00707a] to-[#005a62]',
 };
 
-const PoolCard = ({ pool, onBuy, onEdit }: PoolCardProps) => {
-  const [showDescription, setShowDescription] = useState(false);
+const SALES_CLOSE_BEFORE = 5 * 60 * 60 * 1000;
+const when = (time: number) =>
+  new Date(time).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+const PoolCard = ({ pool, onBuy }: PoolCardProps) => {
+  const [details, setDetails] = useState(false);
   const lotteryName = pool.lottery_types?.name ?? '';
-  const gradient = LOTTERY_COLORS[lotteryName] || 'from-primary to-primary/80';
-  const soldQuotas = pool.sold_quotas ?? 0;
-  const totalQuotas = pool.total_quotas ?? 0;
-  const isUnlimited = pool.unlimited_quotas ?? false;
-  const isSoldOut = !isUnlimited && soldQuotas >= totalQuotas;
-  
-  const prizeAmount = pool.prize_amount ? Number(pool.prize_amount) : 0;
-  const netPrize = prizeAmount * 0.9;
-  const estimatedPerQuota = soldQuotas > 0 && netPrize > 0 ? netPrize / soldQuotas : 0;
-
-  // Check if participation window has closed (5 hours before draw)
-  const isParticipationClosed = pool.draw_date
-    ? new Date().getTime() >= new Date(pool.draw_date).getTime() - 5 * 60 * 60 * 1000
-    : false;
-  const isClosed = pool.status !== 'open' || isSoldOut || isParticipationClosed;
-
-  // Format draw date in BRT (UTC-3)
-  const formatDrawDateBRT = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('pt-BR', { 
-      day: '2-digit', month: '2-digit', 
-      timeZone: 'America/Sao_Paulo' 
-    });
-  };
-
-  const formatDrawTimeBRT = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleTimeString('pt-BR', { 
-      hour: '2-digit', minute: '2-digit', 
-      timeZone: 'America/Sao_Paulo' 
-    });
-  };
-
-  // Participation deadline: 5 hours before draw in BRT
-  const getParticipationDeadline = (dateStr: string) => {
-    const drawDate = new Date(dateStr);
-    const deadline = new Date(drawDate.getTime() - 5 * 60 * 60 * 1000);
-    return deadline.toLocaleString('pt-BR', { 
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-      timeZone: 'America/Sao_Paulo' 
-    });
-  };
+  const sold = pool.sold_quotas ?? 0;
+  const unlimited = pool.unlimited_quotas ?? false;
+  const left = Math.max(0, pool.total_quotas - sold);
+  const soldOut = !unlimited && left === 0;
+  const draw = pool.draw_date ? new Date(pool.draw_date).getTime() : null;
+  const deadline = draw ? draw - SALES_CLOSE_BEFORE : null;
+  const closed = deadline !== null && Date.now() >= deadline;
+  const lastDay = deadline !== null && !closed && deadline - Date.now() < 24 * 60 * 60 * 1000;
+  const unavailable = pool.status !== 'open' || soldOut || closed;
+  const prize = Number(pool.prize_amount) || 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="group relative overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:border-primary/50 hover:shadow-glow w-full"
-    >
-      {/* Header com nome da loteria */}
-      <div className={`bg-gradient-to-r ${gradient} px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between`}>
-        <div className="flex items-center gap-2">
-          <span className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-primary-foreground/90">
-            {lotteryName}
-          </span>
-          {isUnlimited && (
-            <span className="bg-white/20 text-[10px] px-2 py-0.5 rounded-full text-white font-bold animate-pulse">
-              ILIMITADO
-            </span>
-          )}
-        </div>
-        <ShareButtons poolId={pool.id} title={pool.title} price={pool.price_per_quota} prize={pool.prize_amount} compact />
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
+      <div className={`flex items-center justify-between bg-gradient-to-r ${LOTTERY_COLORS[lotteryName] || 'from-primary to-primary/80'} py-1.5 pl-4 pr-2`}>
+        <span className="font-display text-sm font-bold text-white">{lotteryName}</span>
+        <ShareButtons poolId={pool.id} title={pool.title} price={pool.price_per_quota} prize={pool.prize_amount} />
       </div>
 
-      {/* Conteúdo */}
-      <div className="p-4 sm:p-5 space-y-3">
-        {/* Título e badge */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0">
-            <h3 className="font-display text-base sm:text-lg font-bold text-foreground truncate">{pool.title}</h3>
-            {isUnlimited && (
-              <span className="inline-block mt-1 bg-primary/10 text-primary text-[10px] font-bold px-2 py-0.5 rounded border border-primary/20">
-                MAIS CHANCES DE GANHARMOS
-              </span>
-            )}
-          </div>
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <div>
+          <h3 className="font-display text-lg font-bold leading-snug text-foreground">{pool.title}</h3>
+          {prize > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Prêmio estimado <span className="block font-display text-2xl font-bold text-gradient-gold">{formatPrize(prize)}</span>
+            </p>
+          )}
         </div>
 
-        {/* Descrição colapsável */}
-        {pool.description && (
-          <div>
-            <button
-              onClick={() => setShowDescription(!showDescription)}
-              className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
-            >
-              {showDescription ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              {showDescription ? 'Ocultar detalhes' : 'Ver como participar'}
-            </button>
-            {showDescription && (
-              <p className="mt-2 text-xs text-muted-foreground whitespace-pre-wrap break-words rounded-lg bg-muted/30 p-3 border border-border">
-                {pool.description}
+        <div className="space-y-1.5 text-sm">
+          {unlimited ? (
+            <p className="text-foreground">{sold} {sold === 1 ? 'cota vendida' : 'cotas vendidas'}, sem limite</p>
+          ) : (
+            <>
+              <p className="flex justify-between text-foreground">
+                <span>{soldOut ? 'Todas as cotas vendidas' : <><strong>{left}</strong> {left === 1 ? 'cota disponível' : 'cotas disponíveis'}</>}</span>
+                <span className="text-muted-foreground">de {pool.total_quotas}</span>
               </p>
-            )}
-          </div>
-        )}
+              <Progress value={pool.total_quotas ? (sold / pool.total_quotas) * 100 : 0} className="h-2 bg-muted" aria-label="Cotas vendidas" />
+            </>
+          )}
+          <p className={`flex items-center gap-1.5 pt-1 ${lastDay ? 'font-semibold text-secondary' : 'text-muted-foreground'}`}>
+            <Clock className="h-4 w-4 shrink-0" />
+            {deadline === null ? 'Sorteio com data a definir' : closed ? 'Vendas encerradas' : soldOut && draw ? `Sorteio ${when(draw)}` : `Compre até ${when(deadline)}`}
+          </p>
+        </div>
 
-        {/* Info grid responsivo */}
-        <div className="grid grid-cols-3 gap-2 text-xs">
-          {prizeAmount > 0 && (
-            <div className="rounded-lg bg-muted/50 p-2 sm:p-3 min-w-0">
-              <div className="flex items-center gap-1 text-muted-foreground mb-1">
-                <Trophy className="h-3 w-3 shrink-0" />
-                <span className="truncate">Prêmio</span>
-              </div>
-              <p className="font-display font-bold text-foreground text-xs sm:text-sm truncate">
-                {formatPrize(prizeAmount)}
-              </p>
+        <PoolGames pool={pool} lotteryName={lotteryName} />
+
+        <div>
+          <button type="button" onClick={() => setDetails(!details)} aria-expanded={details} className="flex min-h-10 w-full items-center justify-between text-sm font-medium text-muted-foreground">
+            Detalhes do bolão {details ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          {details && (
+            <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
+              {draw && <p>Sorteio: {when(draw)}</p>}
+              {prize > 0 && sold > 0 && (
+                <p>
+                  Se este prêmio sair para o bolão, cada cota receberia {brl((prize * 0.9) / sold)} com as {sold} cotas vendidas até agora, já com a taxa de 10%.
+                  O valor por cota diminui conforme mais cotas são vendidas.
+                </p>
+              )}
+              {pool.description && <p className="whitespace-pre-wrap break-words">{pool.description}</p>}
             </div>
           )}
-          <div className="rounded-lg bg-muted/50 p-2 sm:p-3 min-w-0">
-            <div className="flex items-center gap-1 text-muted-foreground mb-1">
-              <TrendingUp className="h-3 w-3 shrink-0" />
-              <span className="truncate">Est./cota</span>
-            </div>
-            <p className="font-display font-bold text-primary text-xs sm:text-sm truncate">
-              {estimatedPerQuota > 0 ? formatPrize(estimatedPerQuota) : '—'}
-            </p>
-          </div>
-          <div className="rounded-lg bg-muted/50 p-2 sm:p-3 min-w-0">
-            <div className="flex items-center gap-1 text-muted-foreground mb-1">
-              <Calendar className="h-3 w-3 shrink-0" />
-              <span className="truncate">Sorteio</span>
-            </div>
-            <p className="font-display font-bold text-foreground text-xs sm:text-sm">
-              {pool.draw_date
-                ? formatDrawDateBRT(pool.draw_date)
-                : 'A definir'}
-            </p>
-            {pool.draw_date && (
-              <p className="text-[10px] text-muted-foreground">
-                às {formatDrawTimeBRT(pool.draw_date)}
-              </p>
-            )}
-          </div>
         </div>
 
-        {/* Countdown Timer */}
-        {pool.draw_date && pool.status === 'open' && !isParticipationClosed && (
-          <CountdownTimer drawDate={pool.draw_date} compact />
-        )}
-        {pool.draw_date && isParticipationClosed && pool.status === 'open' && (
-          <div className="text-[10px] text-destructive font-bold flex items-center gap-1">
-            <Calendar className="h-3 w-3" />
-            Participação encerrada (limite: {getParticipationDeadline(pool.draw_date)})
-          </div>
-        )}
-
-        {/* Footer: preço + botão + compartilhar */}
-        <div className="flex items-center justify-between pt-3 border-t border-border gap-2">
-          <div className="min-w-0">
-            <span className="text-[10px] text-muted-foreground">Valor por cota</span>
-            <p className="font-display font-bold text-lg text-gradient-gold">
-              R$ {pool.price_per_quota.toFixed(2)}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <ShareButtons poolId={pool.id} title={pool.title} price={pool.price_per_quota} prize={pool.prize_amount} />
-            <Button
-              onClick={() => onBuy(pool)}
-              disabled={isClosed}
-              className={`text-xs sm:text-sm ${isClosed ? '' : `bg-gradient-to-r ${gradient} hover:opacity-90 text-primary-foreground`}`}
-            >
-              {isSoldOut ? 'ESGOTADO' : (isParticipationClosed ? 'Encerrado' : (isClosed ? (pool.status === 'drawn' ? 'Encerrado' : 'Fechado') : 'Comprar Cota'))}
-            </Button>
-          </div>
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
+          <p className="whitespace-nowrap text-sm text-muted-foreground">
+            Cota <span className="block font-display text-xl font-bold text-foreground">{brl(pool.price_per_quota)}</span>
+          </p>
+          <Button size="lg" onClick={() => onBuy(pool)} disabled={unavailable} className="flex-1 bg-gradient-green font-display font-semibold text-primary-foreground hover:opacity-90 sm:max-w-52">
+            {soldOut ? 'Esgotado' : unavailable ? 'Encerrado' : 'Comprar cota'}
+          </Button>
         </div>
       </div>
-    </motion.div>
+    </article>
   );
 };
 

@@ -1,3 +1,4 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -61,9 +62,9 @@ const AdminMetrics = () => {
       {/* Stats cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: 'Receita Total', value: `R$ ${stats.revenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, icon: DollarSign, color: 'text-primary' },
+          { label: 'Receita Total', value: `${brl(stats.revenue)}`, icon: DollarSign, color: 'text-primary' },
           { label: 'Participantes', value: stats.participants.toString(), icon: Users, color: 'text-secondary' },
-          { label: 'Ticket Médio', value: `R$ ${stats.avgTicket.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, icon: TrendingUp, color: 'text-accent-foreground' },
+          { label: 'Ticket Médio', value: `${brl(stats.avgTicket)}`, icon: TrendingUp, color: 'text-accent-foreground' },
           { label: 'Total de Bolões', value: stats.totalPools.toString(), icon: Ticket, color: 'text-primary' },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-border bg-card p-3 sm:p-4">
@@ -88,7 +89,7 @@ const AdminMetrics = () => {
                 <Tooltip
                   contentStyle={{ background: 'hsl(220, 18%, 10%)', border: '1px solid hsl(220, 15%, 18%)', borderRadius: '8px', fontSize: '12px' }}
                   labelStyle={{ color: 'hsl(60, 10%, 95%)' }}
-                  formatter={(v: number) => [`R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 'Receita']}
+                  formatter={(v: number) => [`${brl(v)}`, 'Receita']}
                 />
                 <Bar dataKey="total" fill="hsl(152, 60%, 36%)" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -108,7 +109,7 @@ const AdminMetrics = () => {
                 </Pie>
                 <Tooltip
                   contentStyle={{ background: 'hsl(220, 18%, 10%)', border: '1px solid hsl(220, 15%, 18%)', borderRadius: '8px', fontSize: '12px' }}
-                  formatter={(v: number) => [`R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 'Receita']}
+                  formatter={(v: number) => [`${brl(v)}`, 'Receita']}
                 />
               </PieChart>
             </ResponsiveContainer>

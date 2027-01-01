@@ -1,3 +1,4 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -194,7 +195,7 @@ const ClaimPrizeDialog = ({ open, onClose, onSuccess, purchaseId, poolId, poolTi
             <p className="text-xs text-muted-foreground">{lotteryName}</p>
             <p className="font-display font-bold text-sm text-foreground">{poolTitle}</p>
             <p className="font-display font-bold text-lg text-gradient-gold">
-              R$ {amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              {brl(amount)}
             </p>
           </div>
 
@@ -214,7 +215,7 @@ const ClaimPrizeDialog = ({ open, onClose, onSuccess, purchaseId, poolId, poolTi
 
               <p><strong className="text-foreground">Participação Voluntária</strong> — Participei de forma livre e voluntária do bolão online promovido por Sorte Compartilhada, tendo previamente aceitado suas regras, condições de divisão e critérios de pagamento.</p>
 
-              <p><strong className="text-foreground">Recebimento Integral</strong> — Recebi integralmente o valor de <strong className="text-foreground">R$ {amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong> referente à minha cota-parte do prêmio do <strong className="text-foreground">{concurso}</strong>, modalidade <strong className="text-foreground">{lotteryName}</strong>, nada restando a receber.</p>
+              <p><strong className="text-foreground">Recebimento Integral</strong> — Recebi integralmente o valor de <strong className="text-foreground">{brl(amount)}</strong> referente à minha cota-parte do prêmio do <strong className="text-foreground">{concurso}</strong>, modalidade <strong className="text-foreground">{lotteryName}</strong>, nada restando a receber.</p>
 
               <p><strong className="text-foreground">Quitação Total e Irrevogável</strong> — Concedo à organizadora plena, geral, rasa, irrevogável e irretratável quitação, para nada mais reclamar, a qualquer título, judicial ou extrajudicialmente, no presente ou no futuro.</p>
 

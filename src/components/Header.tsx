@@ -29,7 +29,7 @@ const Header = () => {
                 <History className="h-5 w-5" /> Resultados
               </Link>
               <Link to="/faq" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/faq') ? activeClass : inactiveClass}`}>
-                <HelpCircle className="h-5 w-5" /> FAQ
+                <HelpCircle className="h-5 w-5" /> Dúvidas
               </Link>
               <Link to="/login" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/login') ? activeClass : inactiveClass}`}>
                 <User className="h-5 w-5" /> Entrar
@@ -47,7 +47,7 @@ const Header = () => {
               </Link>
               <Link to="/faq">
                 <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                  <HelpCircle className="mr-1.5 h-4 w-4" /> FAQ
+                  <HelpCircle className="mr-1.5 h-4 w-4" /> Dúvidas
                 </Button>
               </Link>
               <Link to="/login">
@@ -76,7 +76,7 @@ const Header = () => {
               <History className="h-5 w-5" /> Resultados
             </Link>
             <Link to="/faq" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/faq') ? activeClass : inactiveClass}`}>
-              <HelpCircle className="h-5 w-5" /> FAQ
+              <HelpCircle className="h-5 w-5" /> Dúvidas
             </Link>
             {isAdmin && (
               <Link to="/admin" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/admin') ? activeClass : inactiveClass}`}>
@@ -128,7 +128,7 @@ const Header = () => {
 
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild className="sm:hidden">
-            <Button variant="ghost" size="icon" className="text-foreground">
+            <Button variant="ghost" size="icon" aria-label="Abrir menu" className="text-foreground">
               <Menu className="h-6 w-6" />
             </Button>
           </SheetTrigger>

@@ -1,3 +1,4 @@
+import { brl } from '@/lib/money';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -181,7 +182,7 @@ const AdminClaims = () => {
       addText(`Nome: ${contract.full_name}`, 11);
       addText(`CPF: ${formatCpf(contract.cpf || '')}`, 11);
       addText(`Chave PIX: ${contract.pix_key}`, 11);
-      addText(`Valor: R$ ${contract.amount?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 11);
+      addText(`Valor: ${brl(contract.amount)}`, 11);
       addText(`Bolão: ${contract.pool_title}`, 11);
       addText(`Modalidade: ${contract.lottery_name}`, 11);
       addText(`Concurso: ${contract.concurso}`, 11);
@@ -203,7 +204,7 @@ const AdminClaims = () => {
 
       const termsWithAmount = TERMS_TEXT.replace(
         'Quitação Total e Irrevogável',
-        `Recebimento Integral — Recebi integralmente o valor de R$ ${contract.amount?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} referente à minha cota-parte do prêmio do ${contract.concurso}, modalidade ${contract.lottery_name}, nada restando a receber.\n\nQuitação Total e Irrevogável`
+        `Recebimento Integral — Recebi integralmente o valor de ${brl(contract.amount)} referente à minha cota-parte do prêmio do ${contract.concurso}, modalidade ${contract.lottery_name}, nada restando a receber.\n\nQuitação Total e Irrevogável`
       );
       addText(termsWithAmount, 9);
 
@@ -238,7 +239,7 @@ const AdminClaims = () => {
                     {getStatusBadge(claim.status)}
                   </div>
                   <p className="font-display font-bold text-gradient-gold text-sm sm:text-base">
-                    R$ {claim.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    {brl(claim.amount)}
                   </p>
                 </div>
                 <p className="text-[10px] sm:text-xs text-muted-foreground">
@@ -326,7 +327,7 @@ const AdminClaims = () => {
                   <div><p className="text-[10px] sm:text-xs text-muted-foreground">Nome</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.full_name}</p></div>
                   <div><p className="text-[10px] sm:text-xs text-muted-foreground">CPF</p><p className="text-foreground font-mono text-[10px] sm:text-xs">{formatCpf(contractDialog.contract.cpf || '')}</p></div>
                   <div><p className="text-[10px] sm:text-xs text-muted-foreground">Chave PIX</p><p className="text-foreground break-all text-xs sm:text-sm">{contractDialog.contract.pix_key}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Valor</p><p className="text-foreground text-xs sm:text-sm">R$ {contractDialog.contract.amount?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p></div>
+                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Valor</p><p className="text-foreground text-xs sm:text-sm">{brl(contractDialog.contract.amount)}</p></div>
                   <div><p className="text-[10px] sm:text-xs text-muted-foreground">Bolão</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.pool_title}</p></div>
                   <div><p className="text-[10px] sm:text-xs text-muted-foreground">Modalidade</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.lottery_name}</p></div>
                   <div><p className="text-[10px] sm:text-xs text-muted-foreground">Concurso</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.concurso}</p></div>
