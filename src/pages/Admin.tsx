@@ -216,15 +216,25 @@ const Admin = () => {
   // "1.234,56" ou "1234.56"
   const money = (t: string) => parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
 
+  /** Para vender, o bolão precisa de data de sorteio, e as vendas fecham 5 horas antes dele. */
+  const dateProblem = (date: string | null) =>
+    !date ? 'Informe a data do sorteio. Sem ela, as vendas não fecham sozinhas.'
+    : new Date(date).getTime() - 5 * 60 * 60 * 1000 <= Date.now() ? 'As vendas fecham 5 horas antes do sorteio, e esse prazo já passou. Confira a data.'
+    : '';
+
   /** Confere o formulário de criar e editar. Devolve null (e avisa) se algo estiver errado. */
-  const readForm = () => {
+  const readForm = (selling: boolean, currentDate: string | null = null) => {
     const price = money(form.price_per_quota), prize = money(form.prize_amount), total = parseInt(form.total_quotas), link = form.receipt_url.trim();
+    const drawDate = form.draw_date ? `${form.draw_date}:00-03:00` : null; // horário de Brasília
+    // bolão já aberto pode ser ajustado depois do prazo, desde que a data não mude
+    const sameDate = !!drawDate && !!currentDate && new Date(drawDate).getTime() === new Date(currentDate).getTime();
     const problem =
       !form.lottery_type_id ? 'Escolha a modalidade.'
       : !form.title.trim() ? 'Informe o título.'
       : !(price > 0) ? 'Informe o valor da cota.'
       : !(prize >= 0) ? 'Informe o prêmio estimado.'
       : !form.unlimited_quotas && !(total > 0) ? 'Informe o total de cotas.'
+      : selling && !sameDate && dateProblem(drawDate) ? dateProblem(drawDate)
       : link && !/^https:\/\//i.test(link) ? 'O link do comprovante deve começar com https://'
       : '';
     if (problem) { toast({ title: 'Confira o formulário', description: problem, variant: 'destructive' }); return null; }
@@ -234,7 +244,7 @@ const Admin = () => {
       description: form.description || null,
       price_per_quota: Math.round(price * 100) / 100,
       prize_amount: prize,
-      draw_date: form.draw_date ? `${form.draw_date}:00-03:00` : null, // horário de Brasília
+      draw_date: drawDate,
       unlimited_quotas: form.unlimited_quotas,
       total_quotas: form.unlimited_quotas ? 999999 : total,
       numbers: gamesFromText(form.games),
@@ -248,6 +258,12 @@ const Admin = () => {
   });
 
   const handleStatus = async (pool: PoolWithType, status: 'open' | 'closed', message: string) => {
+    const problem = status === 'open' ? dateProblem(pool.draw_date) : '';
+    if (problem) {
+      toast({ title: 'Confira a data do sorteio', description: problem, variant: 'destructive' });
+      handleOpenEditDialog(pool);
+      return;
+    }
     const { error } = await supabase.from('pools').update({ status }).eq('id', pool.id);
     if (error) return toast({ title: 'Não deu certo', description: error.message, variant: 'destructive' });
     toast({ title: message });
@@ -269,8 +285,7 @@ const Admin = () => {
   };
 
   const handleCreatePool = async (publish: boolean) => {
-    const values = readForm();
-    if (!values) return;
+    const values = readForm(publish);    if (!values) return;
     setFormLoading(true);
     const { data: newPool, error } = await supabase.from('pools').insert({ ...values, status: publish ? 'open' : 'draft' }).select().single();
     
@@ -294,8 +309,7 @@ const Admin = () => {
 
   const handleEditPool = async () => {
     if (!selectedPool) return;
-    const values = readForm();
-    if (!values) return;
+    const values = readForm(selectedPool.status === 'open', selectedPool.draw_date);    if (!values) return;
     setFormLoading(true);
     const { error } = await supabase.from('pools').update(values).eq('id', selectedPool.id);
     setFormLoading(false);
@@ -506,8 +520,9 @@ const Admin = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Data do sorteio</Label>
-                <Input type="datetime-local" value={form.draw_date} onChange={(e) => setForm({ ...form, draw_date: e.target.value })} />
+                <Label htmlFor="draw-date">Data do sorteio *</Label>
+                <Input id="draw-date" type="datetime-local" value={form.draw_date} onChange={(e) => setForm({ ...form, draw_date: e.target.value })} />
+                <p className="text-sm text-muted-foreground">Horário de Brasília. As vendas fecham sozinhas 5 horas antes. Só o rascunho pode ficar sem data.</p>
               </div>
 
               <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/30">
