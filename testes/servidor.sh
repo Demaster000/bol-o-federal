@@ -66,6 +66,27 @@ pagar; GU="$(sql -c "select user_id from pix_payments where id='$ID'")"; L="$(li
 usar "$L" senha-convidado | grep -q access_token && entra 39053344705 senha-convidado || erro "quem comprou sem conta não criou a senha pelo link"; passo "link para quem comprou sem conta"
 curl -sS -X PATCH -H "apikey: $A" -H "Authorization: Bearer $TK2" -H 'Content-Type: application/json' "$U/rest/v1/site_settings?id=eq.true" -d '{"support_phone":"1"}' >/dev/null
 [ -z "$(sql -c "select support_phone from site_settings")" ] || erro "um cliente mudou o telefone de atendimento"
+# indicação: quem indica ganha 1 cota quando o amigo novo paga
+IND="$(sql -c "select user_id from profiles where cpf='12345678909'")"; COD="$(sql -c "select referral_code from profiles where user_id='$IND'")"
+novo_bolao() { api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "${B/\"total_quotas\":3/\"total_quotas\":$1}" | j '[0]["id"]'; }
+indicado() { R="$(fn asaas-create-charge "{\"pool_id\":\"$1\",\"quantity\":$4,\"guest\":{\"name\":\"Amigo Novo\",\"cpf\":\"$2\",\"phone\":\"$3\",\"accepted\":true,\"ref\":\"$COD\"${5:+,\"token\":\"$5\"}}}")"; ID="$(echo "$R" | j '["payment_id"]')" || erro "a compra indicada falhou: $R"; TG="$(echo "$R" | j '["guest_token"]')"; }
+gratis() { sql -c "select count(*) from pool_purchases where pool_id='$1' and user_id='$IND' and total_paid=0"; }
+B3="$(novo_bolao 20)"; indicado "$B3" 11144477735 11955554444 2; [ "$(gratis "$B3")" = 0 ] || erro "deu cota antes do pagamento"
+pagar; [ "$(gratis "$B3")" = 1 ] || erro "a compra sem conta não deu a cota da indicação"
+indicado "$B3" 11144477735 11955554444 3 "$TG"; pagar; [ "$(gratis "$B3")" = 1 ] || erro "deu duas cotas no mesmo bolão"
+SENHA | grep -q access_token || erro "o indicado não criou a senha"
+[ "$(sql -c "select count(*) from referrals r join profiles p on p.user_id=r.referred_id where p.cpf='11144477735' and r.referrer_id='$IND'")" = 1 ] || erro "a indicação não acompanhou a conta"; passo "indicação na compra sem conta"
+B4="$(novo_bolao 20)"; indicado "$B4" 52998224725 11955553333 1; pagar; [ "$(gratis "$B4")" = 0 ] || erro "cliente antigo contou como indicado"
+indicado "$B4" 12345678909 11955552222 1; pagar; [ "$(gratis "$B4")" = 0 ] || erro "a pessoa indicou a si mesma"; passo "só cliente novo conta"
+B5="$(novo_bolao 1)"; TN="$(curl -sS -H "apikey: $A" -H 'Content-Type: application/json' "$U/auth/v1/signup" -d '{"email":"amigo@exemplo.com","password":"senha-de-teste-2","data":{"full_name":"Amigo Conta","phone":"11944443333","cpf":"98765432100"}}' | j '["access_token"]')"
+como() { curl -sS -m 60 -H "apikey: $A" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' "$U/$2" -d "$3"; }
+como "$TN" rest/v1/referrals "{\"referrer_id\":\"$IND\",\"referred_id\":\"$IND\"}" | grep -qi 'denied' || erro "o navegador gravou indicação direto"
+[ "$(como "$TN" rest/v1/rpc/register_referral "{\"_code\":\"$COD\"}")" = true ] || erro "o cadastro pelo link não registrou a indicação"
+[ "$(como "$TK2" rest/v1/rpc/register_referral "{\"_code\":\"$COD\"}")" = false ] || erro "cliente antigo virou indicado"
+com_conta() { R="$(como "$TN" functions/v1/asaas-create-charge "{\"pool_id\":\"$1\",\"quantity\":1,\"cpfCnpj\":\"98765432100\",\"name\":\"Amigo Conta\"}")"; ID="$(echo "$R" | j '["payment_id"]')" || erro "a compra do indicado falhou: $R"; X="$(sql -c "select txid from pix_payments where id='$ID'")"; curl -s -X POST "http://127.0.0.1:8099/pagar/$X" -d '' >/dev/null; como "$TN" functions/v1/asaas-check-status "{\"payment_id\":\"$ID\"}" | grep -q '"paid"' || erro "o pagamento do indicado não foi confirmado"; }
+com_conta "$B5"; [ "$(gratis "$B5")" = 0 ] || erro "deu cota grátis acima do limite do bolão"
+com_conta "$B4"; [ "$(gratis "$B4")" = 1 ] || erro "o cadastro pelo link não deu a cota"
+[ "$(sql -c "select count(*) from notifications where user_id='$IND' and message like 'Você ganhou 1 cota%'")" = 2 ] || erro "quem indicou não foi avisado"; passo "indicação com cadastro"
 D="$(api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "${B/\"title\"/\"status\":\"draft\",\"title\"}" | j '[0]["id"]')" || erro "o rascunho não foi criado"
 [ "$(curl -sS -m 60 -H "apikey: $A" "$U/rest/v1/pools?select=id&id=eq.$D")" = "[]" ] || erro "o rascunho aparece para o público"; passo "rascunho só para administradores"
 K="$(sql -c "select id from pool_purchases where pool_id='$P'")"; I="$(sql -c "select user_id from pool_purchases where pool_id='$P'")"

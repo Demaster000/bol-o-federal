@@ -3,6 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { Copy, Check, Share2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { myReferralCode } from '@/lib/referral';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -17,35 +19,18 @@ const ReferralSection = () => {
     if (!user) return;
 
     const fetchData = async () => {
-      // Get referral code
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('referral_code')
-        .eq('user_id', user.id)
-        .single();
-
-      if (profile?.referral_code) {
-        setReferralCode(profile.referral_code);
-      }
-
-      // Get referral stats
-      const { data: referrals } = await supabase
-        .from('referrals')
-        .select('id, status')
-        .eq('referrer_id', user.id);
-
-      if (referrals) {
-        setStats({
-          total: referrals.length,
-          rewarded: referrals.filter(r => r.status === 'rewarded').length,
-        });
-      }
+      setReferralCode(await myReferralCode(user.id));
+      const [friends, rewards] = await Promise.all([
+        supabase.from('referrals').select('id', { count: 'exact', head: true }).eq('referrer_id', user.id),
+        supabase.from('referral_rewards').select('id', { count: 'exact', head: true }).eq('referrer_id', user.id),
+      ]);
+      setStats({ total: friends.count ?? 0, rewarded: rewards.count ?? 0 });
     };
 
     fetchData();
   }, [user]);
 
-  const referralLink = `https://sortecompartilhada.com.br/login?mode=register&ref=${referralCode}`;
+  const referralLink = `${window.location.origin}/?ref=${referralCode}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(referralLink);
@@ -55,7 +40,7 @@ const ReferralSection = () => {
   };
 
   const handleShare = async () => {
-    const text = `🎰 Participe dos melhores bolões de loteria! Use meu link e quando você comprar, eu ganho 1 cota grátis do mesmo sorteio!\n\n${referralLink}`;
+    const text = `🍀 Participe dos bolões do Sorte Compartilhada pelo meu link. Você escolhe as cotas, paga por PIX e acompanha os jogos:\n\n${referralLink}`;
 
     if (navigator.share) {
       try {
@@ -74,7 +59,7 @@ const ReferralSection = () => {
     <section className="grid gap-5 rounded-2xl bg-card p-5 md:grid-cols-2 md:gap-10 md:p-8">
       <div>
         <h2 className="text-2xl font-extrabold text-foreground">Indique um amigo e ganhe uma cota</h2>
-        <p className="mt-2 leading-relaxed text-muted-foreground">Quando seu amigo criar a conta pelo seu link e comprar cotas, você ganha 1 cota grátis do mesmo sorteio.</p>
+        <p className="mt-2 leading-relaxed text-muted-foreground">Quando seu amigo comprar cotas pelo seu link, você ganha 1 cota grátis do mesmo sorteio. Vale para quem nunca comprou aqui. <Link to="/faq#indicacao" className="font-semibold text-primary underline underline-offset-4">Ver as regras</Link></p>
         <dl className="mt-4 flex gap-10">
           <div><dt className="text-sm text-muted-foreground">Amigos indicados</dt><dd className="font-display text-2xl font-extrabold text-foreground">{stats.total}</dd></div>
           <div><dt className="text-sm text-muted-foreground">Cotas ganhas</dt><dd className="font-display text-2xl font-extrabold text-primary">{stats.rewarded}</dd></div>

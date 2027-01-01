@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Eye, EyeOff, LogIn, UserPlus, Gift, MessageCircle } from 'lucide-react';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import { loginWithCpf } from '@/lib/guest';
+import { savedReferral } from '@/lib/referral';
 import logo from '@/assets/logo-menu.png';
 import Clover from '@/components/Clover';
 
@@ -32,7 +33,7 @@ const Login = () => {
   // Get redirect URL and referral code from query params
   const redirectUrl = searchParams.get('redirect') || '/';
   const poolId = searchParams.get('pool');
-  const refCode = searchParams.get('ref');
+  const refCode = searchParams.get('ref') ?? savedReferral();
 
   // Redirect if already logged in
   useEffect(() => {
@@ -160,7 +161,7 @@ const Login = () => {
             <div className="flex-1">
               <p className="font-bold text-secondary-foreground">Você foi indicado</p>
               <p className="text-sm text-secondary-foreground mt-1">
-                Cadastre-se e ao comprar cotas, quem te indicou ganha 1 cota grátis do mesmo sorteio!
+                Quando você comprar cotas, quem te indicou ganha 1 cota grátis do mesmo sorteio.
               </p>
             </div>
           </div>

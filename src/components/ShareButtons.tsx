@@ -1,5 +1,8 @@
 import { brl } from '@/lib/money';
+import { useState } from 'react';
 import { Share2 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { myReferralCode } from '@/lib/referral';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
@@ -13,7 +16,10 @@ interface ShareButtonsProps {
 
 const ShareButtons = ({ poolId, title, price, prize }: ShareButtonsProps) => {
   const { toast } = useToast();
-  const url = `${window.location.origin}/bolao/${poolId}`;
+  const { user } = useAuth();
+  const [code, setCode] = useState('');
+  // quem compartilha logado já manda o próprio link de indicação
+  const url = `${window.location.origin}/bolao/${poolId}${code ? `?ref=${code}` : ''}`;
   const text = `🍀 *${title}* - Bolão no Sorte Compartilhada!\n💰 Cota: ${brl(price)}${prize ? `\n🏆 Prêmio: ${brl(Number(prize))}` : ''}\n\nParticipe agora: ${url}`;
   const plainText = text.replace(/\*/g, '');
 
@@ -36,7 +42,7 @@ const ShareButtons = ({ poolId, title, price, prize }: ShareButtonsProps) => {
   };
 
   return (
-    <Popover>
+    <Popover onOpenChange={(o) => { if (o && user) myReferralCode(user.id).then(setCode); }}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Compartilhar bolão" className="h-10 w-10 text-white hover:bg-white/15 hover:text-white">
           <Share2 className="h-5 w-5" />

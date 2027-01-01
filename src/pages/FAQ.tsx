@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import PageTitle from '@/components/PageTitle';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { HelpCircle, Shield, CreditCard, Trophy, Users } from 'lucide-react';
+import { HelpCircle, Shield, CreditCard, Trophy, Gift } from 'lucide-react';
 
 const faqs = [
   {
@@ -34,6 +36,17 @@ const faqs = [
     ],
   },
   {
+    category: 'Indique e ganhe',
+    id: 'indicacao',
+    icon: Gift,
+    items: [
+      { q: 'Como ganho uma cota grátis?', a: 'Entre na sua conta, copie seu link em "Meus bolões" e mande para um amigo. Quando ele pagar as cotas de um bolão, você recebe 1 cota grátis no mesmo bolão. Ao compartilhar um bolão logado, o link já vai com a sua indicação.' },
+      { q: 'Quem conta como indicado?', a: 'Quem nunca comprou no site e chegou pelo seu link, com ou sem cadastro. A compra precisa ser feita no mesmo aparelho em até 30 dias. Não vale indicar a si mesmo.' },
+      { q: 'Ganho mais de uma vez pelo mesmo amigo?', a: 'Sim, 1 cota por bolão em que ele comprar, não importa quantas cotas ele compre.' },
+      { q: 'Quando a cota grátis não é dada?', a: 'Quando o bolão já não tem cotas livres ou as vendas foram encerradas no momento em que o pagamento é confirmado.' },
+    ],
+  },
+  {
     category: 'Segurança',
     icon: Shield,
     items: [
@@ -44,13 +57,16 @@ const faqs = [
   },
 ];
 
-const FAQ = () => (
+const FAQ = () => {
+  const { hash } = useLocation();
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
+  return (
   <div className="flex min-h-screen flex-col">
     <Header />
     <PageTitle title="Dúvidas" text="Como comprar, pagar e receber prêmios." />
     <main className="container mx-auto w-full max-w-4xl flex-1 space-y-8 px-4 py-6 md:py-10">
       {faqs.map((section) => (
-        <section key={section.category}>
+        <section key={section.category} id={'id' in section ? section.id : undefined} className="scroll-mt-20">
           <h2 className="mb-2 flex items-center gap-2 text-xl font-extrabold text-foreground"><section.icon className="h-5 w-5 text-primary" /> {section.category}</h2>
           <Accordion type="multiple" className="rounded-2xl bg-card px-4 sm:px-6">
             {section.items.map((item, i) => (
@@ -65,6 +81,7 @@ const FAQ = () => (
     </main>
     <Footer />
   </div>
-);
+  );
+};
 
 export default FAQ;
