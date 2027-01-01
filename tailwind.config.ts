@@ -15,7 +15,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ['"Archivo Variable"', 'Arial', 'sans-serif'],
-        display: ['"Archivo Variable", Arial, sans-serif', { fontVariationSettings: '"wdth" 114' }],
+        display: ['"Archivo Variable"', 'Arial', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
