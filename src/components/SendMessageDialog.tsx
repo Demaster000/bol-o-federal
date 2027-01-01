@@ -22,7 +22,7 @@ const SendMessageDialog = ({ message, onClose }: { message: OutgoingMessage | nu
         </DialogHeader>
         <Textarea aria-label="Texto da mensagem" className="min-h-56 bg-muted text-base" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button asChild size="lg" className="flex-1 bg-gradient-green text-primary-foreground hover:opacity-90">
+          <Button asChild size="lg" className="bg-gradient-green text-primary-foreground hover:opacity-90 sm:flex-1">
             <a href={whatsappUrl(text, message?.phone)} target="_blank" rel="noopener noreferrer"><Send className="mr-2 h-4 w-4" /> Abrir o WhatsApp</a>
           </Button>
           <Button size="lg" variant="outline" onClick={async () => { await navigator.clipboard.writeText(text); toast({ title: 'Texto copiado' }); }}><Copy className="mr-2 h-4 w-4" /> Copiar</Button>
