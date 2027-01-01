@@ -143,7 +143,7 @@ const Header = () => {
               </nav>
               {user && (
                 <div className="p-4 border-t border-border">
-                  <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                  <p className="text-xs text-muted-foreground truncate">{user.user_metadata?.full_name || user.email}</p>
                 </div>
               )}
             </div>

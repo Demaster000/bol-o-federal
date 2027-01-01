@@ -13,7 +13,7 @@ interface ShareButtonsProps {
 
 const ShareButtons = ({ poolId, title, price, prize }: ShareButtonsProps) => {
   const { toast } = useToast();
-  const url = `${window.location.origin}/?pool=${poolId}`;
+  const url = `${window.location.origin}/bolao/${poolId}`;
   const text = `🍀 *${title}* - Bolão no Sorte Compartilhada!\n💰 Cota: ${brl(price)}${prize ? `\n🏆 Prêmio: ${brl(Number(prize))}` : ''}\n\nParticipe agora: ${url}`;
   const plainText = text.replace(/\*/g, '');
 

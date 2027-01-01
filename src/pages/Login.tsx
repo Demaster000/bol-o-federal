@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { AlertCircle, Eye, EyeOff, LogIn, UserPlus, Gift, MessageCircle } from 'lucide-react';
 import WhatsAppResetDialog from '@/components/WhatsAppResetDialog';
+import { loginWithCpf } from '@/lib/guest';
 import logo from '@/assets/logo.png';
 
 const Login = () => {
@@ -58,12 +59,12 @@ const Login = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await signIn(email, password);
+    const { error } = email.includes('@') ? await signIn(email, password) : await loginWithCpf(email, password);
     setLoading(false);
     if (error) {
       const msg = error.message?.includes('Email not confirmed')
         ? 'Email ainda não confirmado. Verifique sua caixa de entrada.'
-        : 'Email ou senha incorretos.';
+        : email.includes('@') ? 'E-mail ou senha incorretos.' : error.message;
       toast({ title: 'Erro', description: msg, variant: 'destructive' });
     } else {
       toast({ title: 'Bem-vindo!', description: 'Login realizado com sucesso.' });
@@ -123,7 +124,7 @@ const Login = () => {
     setLoading(false);
     
     if (error) {
-      toast({ title: 'Erro', description: error.message, variant: 'destructive' });
+      toast({ title: 'Não deu certo', description: /already registered/i.test(error.message) ? 'Este e-mail já tem conta. Use a aba Entrar.' : 'Não foi possível criar a conta. Se este CPF ou WhatsApp já tem cadastro, use a aba Entrar.', variant: 'destructive' });
     } else {
       toast({ 
         title: 'Bem-vindo!', 
@@ -212,11 +213,13 @@ const Login = () => {
           {mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="login-email">Email</Label>
+                <Label htmlFor="login-email">CPF ou e-mail</Label>
                 <Input
                   id="login-email"
-                  type="email"
-                  placeholder="seu@email.com"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  placeholder="000.000.000-00"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
