@@ -18,7 +18,7 @@ interface BuyQuotaDialogProps {
 }
 
 type PixState = {
-  step: 'form' | 'pix' | 'card' | 'success' | 'error' | 'expired';
+  step: 'form' | 'pix' | 'card' | 'success' | 'error' | 'expired' | 'review';
   paymentId?: string;
   qrCode?: string;
   qrCodeImage?: string;
@@ -49,6 +49,60 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
     };
   }, []);
 
+  const checkPayment = async (paymentId: string) => {
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session?.session?.access_token;
+      if (!token) return;
+
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/asaas-check-status`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          },
+          body: JSON.stringify({ payment_id: paymentId }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.status === 'paid') {
+        setPixState(prev => ({ ...prev, step: 'success' }));
+        if (pollRef.current) clearInterval(pollRef.current);
+        toast({ 
+          title: 'Pagamento confirmado! 🎉', 
+          description: (
+            <div className="space-y-1">
+              <p>Suas cotas foram registradas com sucesso.</p>
+              <a 
+                href="https://chat.whatsapp.com/DuEM6vpNAVeELSP4wuIamg" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[#25D366] font-semibold hover:underline mt-1"
+              >
+                📱 Entre na nossa comunidade do WhatsApp!
+              </a>
+            </div>
+          ),
+          duration: 10000,
+        });
+        onSuccess();
+      } else if (data.status === 'expired') {
+        setPixState(prev => ({ ...prev, step: 'expired' }));
+        if (pollRef.current) clearInterval(pollRef.current);
+      } else if (data.status === 'review') {
+        setPixState(prev => ({ ...prev, step: 'review' }));
+        if (pollRef.current) clearInterval(pollRef.current);
+      }
+    } catch (err) {
+      console.error('Poll error:', err);
+    }
+  };
+
   // Timer countdown
   useEffect(() => {
     if (pixState.step !== 'pix' || !pixState.expiresAt) return;
@@ -60,6 +114,8 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
 
       if (diff <= 0) {
         setTimeLeft('Expirado');
+        // Última consulta: confirma se foi pago no fim do prazo ou cancela a cobrança vencida
+        if (pixState.paymentId) checkPayment(pixState.paymentId);
         setPixState(prev => ({ ...prev, step: 'expired' }));
         if (pollRef.current) clearInterval(pollRef.current);
         clearInterval(interval);
@@ -78,57 +134,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
 
   const startPolling = (paymentId: string) => {
     if (pollRef.current) clearInterval(pollRef.current);
-
-    pollRef.current = setInterval(async () => {
-      try {
-        const { data: session } = await supabase.auth.getSession();
-        const token = session?.session?.access_token;
-        if (!token) return;
-
-        const response = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/asaas-check-status`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-              apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-            },
-            body: JSON.stringify({ payment_id: paymentId }),
-          }
-        );
-
-        const data = await response.json();
-
-        if (data.status === 'paid') {
-          setPixState(prev => ({ ...prev, step: 'success' }));
-          if (pollRef.current) clearInterval(pollRef.current);
-          toast({ 
-            title: 'Pagamento confirmado! 🎉', 
-            description: (
-              <div className="space-y-1">
-                <p>Suas cotas foram registradas com sucesso.</p>
-                <a 
-                  href="https://chat.whatsapp.com/DuEM6vpNAVeELSP4wuIamg" 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#25D366] font-semibold hover:underline mt-1"
-                >
-                  📱 Entre na nossa comunidade do WhatsApp!
-                </a>
-              </div>
-            ),
-            duration: 10000,
-          });
-          onSuccess();
-        } else if (data.status === 'expired') {
-          setPixState(prev => ({ ...prev, step: 'expired' }));
-          if (pollRef.current) clearInterval(pollRef.current);
-        }
-      } catch (err) {
-        console.error('Poll error:', err);
-      }
-    }, 5000); // Poll every 5 seconds
+    pollRef.current = setInterval(() => checkPayment(paymentId), 5000);
   };
 
   const handleGeneratePix = async () => {
@@ -223,6 +229,20 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess }: BuyQuotaDialogProps)
       </Dialog>
     );
   }
+
+  if (pixState.step === 'review') return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose(); }}>
+      <DialogContent className="bg-card border-border w-[95vw] max-w-lg p-8 text-center space-y-4">
+        <Clock className="mx-auto h-9 w-9 text-primary" />
+        <DialogTitle>Pagamento em análise</DialogTitle>
+        <DialogDescription>
+          Recebemos uma atualização do seu pagamento, mas as cotas não puderam ser registradas automaticamente.
+          Não pague novamente: nossa equipe vai verificar e entrar em contato.
+        </DialogDescription>
+        <Button variant="outline" onClick={handleClose}>Fechar</Button>
+      </DialogContent>
+    </Dialog>
+  );
 
   if (pixState.step === 'card') return (
     <Dialog open={open} onOpenChange={(o)=>{if(!o)handleClose();}}><DialogContent className="bg-card max-w-lg text-center space-y-4 p-8">

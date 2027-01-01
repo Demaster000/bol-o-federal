@@ -15,9 +15,10 @@ if(method==="CREDIT_CARD"&&(!creditCard?.number||!creditCard?.ccv||!postalCode||
 const db=admin();const {data:reservations,error:re}=await db.rpc("reserve_asaas_order",{p_user_id:user.id,p_pool_id:pool_id,p_quantity:quantity,p_method:method});
 if(re||!reservations?.length)return reply({error:re?.message||"Não foi possível reservar as cotas"},409);
 const order={id:reservations[0].order_id};const amount=Number(reservations[0].amount);const reservedUntil=reservations[0].reservation_expires_at;
+const {data:pool}=await db.from("pools").select("title").eq("id",pool_id).single();
 try{
 const customer=await api("/customers",{method:"POST",body:JSON.stringify({name:String(name).trim(),email:user.email,cpfCnpj:cpf,mobilePhone:String(phone||"").replace(/\D/g,"")||undefined,externalReference:user.id})});
-const payload:any={customer:customer.id,billingType:method,value:amount,dueDate:new Date(Date.now()+86400000).toISOString().slice(0,10),description:`${pool.title} - ${quantity} cota(s)`,externalReference:order.id};
+const payload:any={customer:customer.id,billingType:method,value:amount,dueDate:new Date(Date.now()+86400000).toISOString().slice(0,10),description:`${pool?.title??"Bolão"} - ${quantity} cota(s)`,externalReference:order.id};
 if(method==="CREDIT_CARD"){
 payload.creditCard={holderName:String(creditCard.holderName||""),number:String(creditCard.number).replace(/\D/g,""),expiryMonth:String(creditCard.expiryMonth),expiryYear:String(creditCard.expiryYear),ccv:String(creditCard.ccv)};
 payload.creditCardHolderInfo={name:String(name),email:user.email,cpfCnpj:cpf,postalCode:String(postalCode).replace(/\D/g,""),addressNumber:String(addressNumber),phone:String(phone).replace(/\D/g,"")};

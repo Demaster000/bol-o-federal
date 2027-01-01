@@ -18,7 +18,7 @@ function normalizePhone(phone: string): string {
 }
 
 function generateCode(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return (100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000).toString();
 }
 
 serve(async (req: Request) => {
@@ -62,7 +62,7 @@ serve(async (req: Request) => {
         const { data: profiles } = await supabaseAdmin
           .from("profiles")
           .select("user_id, phone")
-          .or(`phone.eq.${phone},phone.eq.${normalizedPhone}`);
+          .in("phone", [String(phone), normalizedPhone, normalizedPhone.replace(/^55/, "")]);
 
         // Also try matching with common formats
         let profile = profiles?.[0];
@@ -84,6 +84,19 @@ serve(async (req: Request) => {
           return new Response(
             JSON.stringify({ error: "Nenhuma conta encontrada com este número de WhatsApp" }),
             { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+
+        // No máximo 3 códigos por hora para cada conta
+        const { count: recentCodes } = await supabaseAdmin
+          .from("password_reset_codes")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", profile.user_id)
+          .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
+        if ((recentCodes ?? 0) >= 3) {
+          return new Response(
+            JSON.stringify({ error: "Muitos pedidos de código. Tente novamente em 1 hora." }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
 
@@ -179,24 +192,14 @@ serve(async (req: Request) => {
 
         const normalizedPhone = normalizePhone(phone);
 
-        // Find the valid code
-        const { data: resetData } = await supabaseAdmin
-          .from("password_reset_codes")
-          .select("*")
-          .eq("code", code)
-          .eq("used", false)
-          .gte("expires_at", new Date().toISOString())
-          .order("created_at", { ascending: false })
-          .limit(1);
-
-        const resetEntry = resetData?.find((r: any) => {
-          const rNorm = r.phone.replace(/\D/g, "");
-          return rNorm === normalizedPhone || 
-                 rNorm === normalizedPhone.replace(/^55/, "") ||
-                 "55" + rNorm === normalizedPhone;
+        // Confere o código no banco: máximo de 5 tentativas, e o código só vale uma vez
+        const { data: resetUserId, error: verifyError } = await supabaseAdmin.rpc("verify_reset_code", {
+          p_phone: normalizedPhone,
+          p_code: String(code),
         });
+        if (verifyError) console.error("verify_reset_code:", verifyError);
 
-        if (!resetEntry) {
+        if (!resetUserId) {
           return new Response(
             JSON.stringify({ error: "Código inválido ou expirado" }),
             { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -205,7 +208,7 @@ serve(async (req: Request) => {
 
         // Update password via admin API
         const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
-          resetEntry.user_id,
+          resetUserId,
           { password: new_password }
         );
 
@@ -216,12 +219,6 @@ serve(async (req: Request) => {
             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
-
-        // Mark code as used
-        await supabaseAdmin
-          .from("password_reset_codes")
-          .update({ used: true })
-          .eq("id", resetEntry.id);
 
         return new Response(
           JSON.stringify({ success: true, message: "Senha atualizada com sucesso!" }),

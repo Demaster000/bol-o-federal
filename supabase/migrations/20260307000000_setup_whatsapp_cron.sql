@@ -1,6 +1,6 @@
 -- Enable pg_cron and pgnet extensions if not already enabled
 CREATE EXTENSION IF NOT EXISTS pg_cron;
-CREATE EXTENSION IF NOT EXISTS pgnet;
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
 -- Create a function to trigger the WhatsApp broadcast
 CREATE OR REPLACE FUNCTION public.trigger_whatsapp_broadcast()

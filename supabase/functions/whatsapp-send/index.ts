@@ -33,12 +33,19 @@ function normalizeIntervalMinutes(interval: number | null | undefined): number {
 
 function shouldRunScheduledBroadcast(intervalMinutes: number, now = new Date()): boolean {
   const interval = normalizeIntervalMinutes(intervalMinutes);
-  // Check if we should run based on the last broadcast time
-  // We use a more lenient approach: run if it's been at least interval minutes since last run
-  const totalMinutes = Math.floor(now.getTime() / (1000 * 60));
-  // Allow execution within a 2-minute window to account for cron timing variations
-  const remainder = totalMinutes % interval;
-  return remainder === 0 || remainder === 1 || (interval > 5 && remainder === interval - 1);
+  // O agendador roda a cada minuto: só o minuto exato dispara, para não repetir a mensagem.
+  return Math.floor(now.getTime() / (1000 * 60)) % interval === 0;
+}
+
+async function isAuthorized(req: Request, supabaseAdmin: any, type: string): Promise<boolean> {
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  if (type === "scheduled_broadcast" && cronSecret && req.headers.get("x-cron-secret") === cronSecret) return true;
+  const token = req.headers.get("authorization")?.replace(/^Bearer /i, "");
+  if (!token) return false;
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !data?.user) return false;
+  const { data: isAdmin } = await supabaseAdmin.rpc("has_role", { _user_id: data.user.id, _role: "admin" });
+  return isAdmin === true;
 }
 
 async function getSettings(supabaseClient: any): Promise<WhatsAppSettings | null> {
@@ -185,8 +192,13 @@ serve(async (req: Request) => {
 
     const { type, data } = await req.json();
 
-    // Auth check foi removido pois a validação já é feita no frontend no acesso ao /admin
-    // Usamos o supabaseAdmin para ignorar o RLS e garantir o envio
+    // Só administradores logados ou o agendador do banco (CRON_SECRET) podem enviar.
+    if (!(await isAuthorized(req, supabaseAdmin, type))) {
+      return new Response(JSON.stringify({ error: "Acesso negado" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const supabaseClient = supabaseAdmin;
 
     const settings = await getSettings(supabaseClient);
