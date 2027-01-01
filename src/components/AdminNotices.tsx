@@ -74,6 +74,8 @@ const AdminNotices = () => {
   const next = queue?.phones[1];
   const wasOpened = !!phone && !!notice && opened === `${notice.id}:${phone}`;
   const markOpened = (p?: string) => { const v = notice && p ? `${notice.id}:${p}` : ''; setOpened(v); writeOpened(v); };
+  // abre na hora, com o número já definido: um link comum mudaria de destino ao passar para a próxima pessoa
+  const chat = (p: string) => { if (notice) window.open(whatsappUrl(notice.message, p), '_blank', 'noopener'); };
   /** Registra o resultado da pessoa da vez e passa para a próxima. */
   const advance = async (status: 'sent' | 'skipped' | 'out') => {
     if (!notice || !queue || !phone) return;
@@ -126,14 +128,14 @@ const AdminNotices = () => {
                     ? <div><Button variant="outline" size="lg" className="w-full" onClick={() => shareFile(file)}><Image className="h-5 w-5" /> Enviar {file.type.startsWith('video/') ? 'o vídeo' : 'a foto'}</Button><p className="mt-1.5 text-sm text-muted-foreground">Envie o texto primeiro. Depois escolha o WhatsApp: a pessoa aparece no topo das conversas.</p></div>
                     : <p className="text-sm text-muted-foreground">Anexe {file.type.startsWith('video/') ? 'o vídeo' : 'a foto'} dentro da conversa, no WhatsApp.</p>)}
                   {next ? (
-                    <Button asChild size="lg" className="w-full font-bold"><a href={whatsappUrl(notice.message, next)} target="_blank" rel="noopener noreferrer" onClick={() => { advance('sent'); markOpened(next); }}><MessageCircle className="h-5 w-5" /> Enviei. Abrir a próxima</a></Button>
+                    <Button size="lg" className="w-full font-bold" onClick={() => { chat(next); advance('sent'); markOpened(next); }}><MessageCircle className="h-5 w-5" /> Enviei. Abrir a próxima</Button>
                   ) : (
                     <Button size="lg" className="w-full font-bold" onClick={() => { advance('sent'); markOpened(); }}>Enviei</Button>
                   )}
                   <a href={whatsappUrl(notice.message, phone)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center text-sm font-semibold text-primary underline underline-offset-4">Abrir esta conversa de novo</a>
                 </>
               ) : (
-                <Button asChild size="lg" className="w-full font-bold"><a href={whatsappUrl(notice.message, phone)} target="_blank" rel="noopener noreferrer" onClick={() => markOpened(phone)}><MessageCircle className="h-5 w-5" /> Abrir conversa</a></Button>
+                <Button size="lg" className="w-full font-bold" onClick={() => { chat(phone); markOpened(phone); }}><MessageCircle className="h-5 w-5" /> Abrir conversa</Button>
               )}
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" className="h-11" onClick={() => { advance('skipped'); markOpened(); }}>Pular</Button>
@@ -168,8 +170,8 @@ const AdminNotices = () => {
             <p className="truncate text-sm text-muted-foreground">{list.name}<span className="block font-display text-2xl font-extrabold text-foreground">{num(list.phones.length)} {list.phones.length === 1 ? 'número' : 'números'}</span></p>
             {(list.repeated > 0 || list.invalid.length > 0) && (
               <p className="text-sm text-foreground">
-                {list.repeated > 0 && <span className="block">{num(list.repeated)} repetidos, já retirados.</span>}
-                {list.invalid.length > 0 && <span className="block">{num(list.invalid.length)} linhas sem telefone válido: {list.invalid.slice(0, 3).join(', ')}{list.invalid.length > 3 && '...'}</span>}
+                {list.repeated > 0 && <span className="block">{num(list.repeated)} {list.repeated === 1 ? 'repetido, já retirado' : 'repetidos, já retirados'}.</span>}
+                {list.invalid.length > 0 && <span className="block">{num(list.invalid.length)} {list.invalid.length === 1 ? 'linha' : 'linhas'} sem telefone válido: {list.invalid.slice(0, 3).join(', ')}{list.invalid.length > 3 && '...'}</span>}
               </p>
             )}
             {list.phones.length > 0 && (
@@ -178,7 +180,7 @@ const AdminNotices = () => {
                 <span className="text-sm leading-snug text-foreground">Confirmo que estas pessoas são clientes e aceitaram receber mensagens do Sorte Compartilhada.</span>
               </label>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {list.phones.length > 0 && <Button size="lg" className="flex-1 font-bold" disabled={!consent || progress !== null} onClick={importList}>{progress !== null ? <><Loader2 className="h-5 w-5 animate-spin" /> {num(progress)} de {num(list.phones.length)}</> : 'Adicionar à lista'}</Button>}
               <Button size="lg" variant="outline" disabled={progress !== null} onClick={() => setList(null)}>Cancelar</Button>
             </div>
