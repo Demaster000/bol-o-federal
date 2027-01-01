@@ -42,24 +42,24 @@ const PoolFilters = ({ onFilter }: PoolFiltersProps) => {
         <Button
           variant="outline"
           size="sm"
-          className="text-xs h-8"
+          className="h-10 text-sm"
           onClick={() => setShowFilters(!showFilters)}
         >
           <Filter className="mr-1.5 h-3 w-3" />
           Filtrar
-          {hasFilters && <span className="ml-1.5 h-4 w-4 rounded-full bg-primary text-[10px] text-primary-foreground flex items-center justify-center">!</span>}
+          {hasFilters && <span className="ml-1.5 h-5 w-5 rounded-full bg-primary text-xs text-primary-foreground flex items-center justify-center">!</span>}
         </Button>
         {hasFilters && (
-          <Button variant="ghost" size="sm" className="text-xs h-8 text-muted-foreground" onClick={clearFilters}>
+          <Button variant="ghost" size="sm" className="h-10 text-sm text-muted-foreground" onClick={clearFilters}>
             <X className="mr-1 h-3 w-3" /> Limpar
           </Button>
         )}
       </div>
 
       {showFilters && (
-        <div className="flex flex-wrap gap-3 rounded-lg border border-border bg-card p-3">
+        <div className="flex flex-wrap gap-3 rounded-2xl bg-card p-3">
           <Select value={lotteryTypeId} onValueChange={(v) => { setLotteryTypeId(v); applyFilters(v, undefined); }}>
-            <SelectTrigger className="w-[160px] bg-muted h-8 text-xs">
+            <SelectTrigger className="h-11 w-full bg-card text-base sm:w-52">
               <SelectValue placeholder="Modalidade" />
             </SelectTrigger>
             <SelectContent>
@@ -71,7 +71,7 @@ const PoolFilters = ({ onFilter }: PoolFiltersProps) => {
           </Select>
 
           <Select value={priceRange} onValueChange={(v) => { setPriceRange(v); applyFilters(undefined, v); }}>
-            <SelectTrigger className="w-[160px] bg-muted h-8 text-xs">
+            <SelectTrigger className="h-11 w-full bg-card text-base sm:w-52">
               <SelectValue placeholder="Faixa de preço" />
             </SelectTrigger>
             <SelectContent>

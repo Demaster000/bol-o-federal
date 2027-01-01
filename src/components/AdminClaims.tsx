@@ -28,10 +28,10 @@ interface Claim {
 }
 
 const STATUS_OPTIONS = [
-  { value: 'pending', label: 'Pendente', color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30' },
-  { value: 'in_progress', label: 'Em Progresso', color: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
-  { value: 'paid', label: 'Pago', color: 'bg-green-500/20 text-green-400 border-green-500/30' },
-  { value: 'rejected', label: 'Rejeitado', color: 'bg-red-500/20 text-red-400 border-red-500/30' },
+  { value: 'pending', label: 'Pendente', color: 'bg-secondary/25 text-warning border-secondary' },
+  { value: 'in_progress', label: 'Em Progresso', color: 'bg-info/10 text-info border-info/30' },
+  { value: 'paid', label: 'Pago', color: 'bg-accent text-primary border-primary/30' },
+  { value: 'rejected', label: 'Rejeitado', color: 'bg-destructive/10 text-destructive border-destructive/30' },
 ];
 
 const TERMS_TEXT = `TERMO ELETRÔNICO DE RECEBIMENTO, QUITAÇÃO PLENA E RENÚNCIA
@@ -105,7 +105,7 @@ const AdminClaims = () => {
 
   const getStatusBadge = (status: string) => {
     const opt = STATUS_OPTIONS.find(s => s.value === status) ?? STATUS_OPTIONS[0];
-    return <span className={`text-[10px] sm:text-xs px-2 py-0.5 rounded-full border ${opt.color}`}>{opt.label}</span>;
+    return <span className={`text-xs sm:text-xs px-2 py-0.5 rounded-full border ${opt.color}`}>{opt.label}</span>;
   };
 
   const formatCpf = (cpf: string) =>
@@ -219,20 +219,20 @@ const AdminClaims = () => {
   return (
     <div className="space-y-4">
       {claims.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card p-12 text-center">
+        <div className="rounded-2xl bg-card p-12 text-center">
           <DollarSign className="mx-auto h-10 w-10 text-muted-foreground/40" />
           <p className="mt-3 text-muted-foreground">Nenhuma solicitação de prêmio.</p>
         </div>
       ) : (
         <div className="space-y-3">
           {claims.map(claim => (
-            <div key={claim.id} className="rounded-xl border border-border bg-card p-3 sm:p-4 space-y-3">
+            <div key={claim.id} className="rounded-2xl bg-card p-3 sm:p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-display font-bold text-foreground text-sm sm:text-base">{claim.pool_title}</p>
                     {claim.purchase_quantity && (
-                      <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full border bg-muted text-muted-foreground">
+                      <span className="text-xs sm:text-xs px-2 py-0.5 rounded-full border bg-muted text-muted-foreground">
                         {claim.purchase_quantity} cota(s)
                       </span>
                     )}
@@ -242,7 +242,7 @@ const AdminClaims = () => {
                     {brl(claim.amount)}
                   </p>
                 </div>
-                <p className="text-[10px] sm:text-xs text-muted-foreground">
+                <p className="text-xs sm:text-xs text-muted-foreground">
                   {new Date(claim.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </p>
               </div>
@@ -251,18 +251,18 @@ const AdminClaims = () => {
                 <div className="flex items-center gap-2">
                   <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <div>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground">Nome</p>
+                    <p className="text-xs sm:text-xs text-muted-foreground">Nome</p>
                     <p className="text-foreground text-xs sm:text-sm">{claim.full_name || '—'}</p>
                   </div>
                 </div>
                 <div>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground">CPF</p>
-                  <p className="text-foreground font-mono text-[10px] sm:text-xs">{formatCpf(claim.cpf)}</p>
+                  <p className="text-xs sm:text-xs text-muted-foreground">CPF</p>
+                  <p className="text-foreground font-mono text-xs sm:text-xs">{formatCpf(claim.cpf)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Key className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <div>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground">Chave PIX</p>
+                    <p className="text-xs sm:text-xs text-muted-foreground">Chave PIX</p>
                     <p className="text-foreground break-all text-xs sm:text-sm">{claim.pix_key}</p>
                   </div>
                 </div>
@@ -270,7 +270,7 @@ const AdminClaims = () => {
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-border">
                 <Select value={claim.status} onValueChange={(v) => handleStatusChange(claim.id, v)}>
-                  <SelectTrigger className="w-full sm:w-44 bg-muted h-8 sm:h-9 text-xs sm:text-sm">
+                  <SelectTrigger className="w-full sm:w-44 h-8 sm:h-9 text-xs sm:text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -324,19 +324,19 @@ const AdminClaims = () => {
             {contractDialog.contract && (
               <div className="space-y-3 text-xs sm:text-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Nome</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.full_name}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">CPF</p><p className="text-foreground font-mono text-[10px] sm:text-xs">{formatCpf(contractDialog.contract.cpf || '')}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Chave PIX</p><p className="text-foreground break-all text-xs sm:text-sm">{contractDialog.contract.pix_key}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Valor</p><p className="text-foreground text-xs sm:text-sm">{brl(contractDialog.contract.amount)}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Bolão</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.pool_title}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Modalidade</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.lottery_name}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Concurso</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.concurso}</p></div>
-                  <div><p className="text-[10px] sm:text-xs text-muted-foreground">Assinado em</p><p className="text-foreground text-xs sm:text-sm">{new Date(contractDialog.contract.signed_at).toLocaleString('pt-BR')}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">Nome</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.full_name}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">CPF</p><p className="text-foreground font-mono text-xs sm:text-xs">{formatCpf(contractDialog.contract.cpf || '')}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">Chave PIX</p><p className="text-foreground break-all text-xs sm:text-sm">{contractDialog.contract.pix_key}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">Valor</p><p className="text-foreground text-xs sm:text-sm">{brl(contractDialog.contract.amount)}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">Bolão</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.pool_title}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">Modalidade</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.lottery_name}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">Concurso</p><p className="text-foreground text-xs sm:text-sm">{contractDialog.contract.concurso}</p></div>
+                  <div><p className="text-xs sm:text-xs text-muted-foreground">Assinado em</p><p className="text-foreground text-xs sm:text-sm">{new Date(contractDialog.contract.signed_at).toLocaleString('pt-BR')}</p></div>
                 </div>
 
                 <div className="rounded-lg bg-muted p-3 space-y-2">
                   <p className="text-xs text-muted-foreground font-semibold">Dados de Aceite:</p>
-                  <div className="text-[10px] sm:text-xs space-y-1">
+                  <div className="text-xs sm:text-xs space-y-1">
                     <p><span className="text-muted-foreground">Data e hora:</span> <span className="text-foreground">{new Date(contractDialog.contract.signed_at).toLocaleString('pt-BR')}</span></p>
                     <p><span className="text-muted-foreground">Endereço IP:</span> <span className="text-foreground">{contractDialog.contract.client_ip}</span></p>
                     <p><span className="text-muted-foreground">Dispositivo:</span> <span className="text-foreground">{contractDialog.contract.device} - {contractDialog.contract.browser}</span></p>
@@ -346,7 +346,7 @@ const AdminClaims = () => {
 
                 <div className="rounded-lg bg-muted p-3">
                   <p className="text-xs text-muted-foreground font-semibold mb-2">Termos Aceitos:</p>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">{TERMS_TEXT}</p>
+                  <p className="text-xs sm:text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">{TERMS_TEXT}</p>
                 </div>
               </div>
             )}
@@ -367,7 +367,7 @@ const AdminClaims = () => {
                   exportToPdf(contractDialog.claim!);
                   setContractDialog({ open: false, contract: null, claim: null });
                 }}
-                className="bg-gradient-green hover:opacity-90 text-primary-foreground"
+                className="bg-gradient-green text-primary-foreground"
               >
                 <Download className="mr-1 h-3.5 w-3.5" /> Exportar PDF
               </Button>
@@ -390,7 +390,7 @@ const AdminClaims = () => {
             <Textarea
               id="rejection-reason"
               placeholder="Ex: CPF não confere com a chave PIX informada."
-              className="bg-muted min-h-[100px]"
+              className="min-h-[100px]"
               value={rejectionDialog.reason}
               onChange={(e) => setRejectionDialog({ ...rejectionDialog, reason: e.target.value })}
             />

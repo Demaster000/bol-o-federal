@@ -1,16 +1,18 @@
 import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import PageTitle from '@/components/PageTitle';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { HelpCircle, Shield, CreditCard, Trophy, Users } from 'lucide-react';
 
 const faqs = [
   {
-    category: 'Como Funciona',
+    category: 'Como funciona',
     icon: HelpCircle,
     items: [
       { q: 'O que é o Sorte Compartilhada?', a: 'O Sorte Compartilhada é uma plataforma de bolões da Loteria Federal. Reunimos várias pessoas para comprar bilhetes juntas, aumentando as chances de ganhar com cotas acessíveis.' },
-      { q: 'Como participo de um bolão?', a: 'Basta criar uma conta, escolher um bolão disponível na página inicial, selecionar a quantidade de cotas desejada e realizar o pagamento via PIX. Após a confirmação do pagamento, suas cotas estão garantidas!' },
+      { q: 'Como participo de um bolão?', a: 'Escolha um bolão na página inicial, diga quantas cotas quer, informe nome, CPF e WhatsApp e pague o PIX. Com o pagamento confirmado, suas cotas estão garantidas e você cria uma senha para acompanhar tudo.' },
       { q: 'O que são cotas?', a: 'Cotas são frações de participação em um bolão. Quanto mais cotas você comprar, maior será sua parte proporcional do prêmio em caso de vitória.' },
-      { q: 'Posso comprar mais de uma cota?', a: 'Sim! Você pode comprar quantas cotas quiser em cada bolão. Não há limite de compra por participante.' },
+      { q: 'Posso comprar mais de uma cota?', a: 'Sim, enquanto houver cotas disponíveis. Sem estar logado, o limite é de 50 cotas por compra.' },
     ],
   },
   {
@@ -26,7 +28,7 @@ const faqs = [
     category: 'Prêmios',
     icon: Trophy,
     items: [
-      { q: 'Como recebo meu prêmio?', a: 'Quando um bolão é premiado, você receberá uma notificação. Acesse "Meus Bolões" no Dashboard, clique em "Receber Prêmio" e preencha seus dados (CPF, chave PIX). O pagamento será processado pelo administrador.' },
+      { q: 'Como recebo meu prêmio?', a: 'Quando um bolão é premiado, você receberá uma notificação. Acesse "Meus bolões", clique em "Receber Prêmio" e preencha seus dados (CPF, chave PIX). O pagamento será processado pelo administrador.' },
       { q: 'Qual a taxa sobre o prêmio?', a: 'É cobrada uma taxa de administração de 10% sobre o prêmio total. O restante é dividido proporcionalmente entre os participantes de acordo com suas cotas.' },
       { q: 'Como é calculado meu prêmio?', a: 'Seu prêmio = (Prêmio Total × 90%) × (Suas Cotas ÷ Total de Cotas Vendidas). Exemplo: em um prêmio de R$ 10.000 com 100 cotas vendidas e você tendo 5 cotas, seu prêmio seria R$ 450,00.' },
     ],
@@ -42,43 +44,27 @@ const faqs = [
   },
 ];
 
-const FAQ = () => {
-  return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <div className="container mx-auto px-4 py-8 sm:py-12 max-w-3xl">
-        <div className="text-center mb-8">
-          <h1 className="font-display text-2xl sm:text-4xl font-bold text-foreground mb-2">
-            Perguntas <span className="text-gradient-gold">Frequentes</span>
-          </h1>
-          <p className="text-sm sm:text-base text-muted-foreground">Tudo que você precisa saber sobre o Sorte Compartilhada</p>
-        </div>
-
-        <div className="space-y-6">
-          {faqs.map((section) => (
-            <div key={section.category} className="rounded-xl border border-border bg-card overflow-hidden">
-              <div className="flex items-center gap-3 px-5 py-4 border-b border-border bg-muted/30">
-                <section.icon className="h-5 w-5 text-primary" />
-                <h2 className="font-display font-bold text-foreground text-sm sm:text-base">{section.category}</h2>
-              </div>
-              <Accordion type="multiple" className="px-2">
-                {section.items.map((item, i) => (
-                  <AccordionItem key={i} value={`${section.category}-${i}`} className="border-border">
-                    <AccordionTrigger className="text-sm text-foreground hover:text-primary px-3 py-3">
-                      {item.q}
-                    </AccordionTrigger>
-                    <AccordionContent className="text-sm text-muted-foreground px-3 pb-4 leading-relaxed">
-                      {item.a}
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
+const FAQ = () => (
+  <div className="flex min-h-screen flex-col">
+    <Header />
+    <PageTitle title="Dúvidas" text="Como comprar, pagar e receber prêmios." />
+    <main className="container mx-auto w-full max-w-4xl flex-1 space-y-8 px-4 py-6 md:py-10">
+      {faqs.map((section) => (
+        <section key={section.category}>
+          <h2 className="mb-2 flex items-center gap-2 text-xl font-extrabold text-foreground"><section.icon className="h-5 w-5 text-primary" /> {section.category}</h2>
+          <Accordion type="multiple" className="rounded-2xl bg-card px-4 sm:px-6">
+            {section.items.map((item, i) => (
+              <AccordionItem key={i} value={`${section.category}-${i}`} className="border-border last:border-0">
+                <AccordionTrigger className="gap-3 py-4 text-left text-base font-semibold text-foreground">{item.q}</AccordionTrigger>
+                <AccordionContent className="max-w-prose pb-5 text-base leading-relaxed text-muted-foreground">{item.a}</AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </section>
+      ))}
+    </main>
+    <Footer />
+  </div>
+);
 
 export default FAQ;

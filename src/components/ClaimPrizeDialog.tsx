@@ -238,7 +238,7 @@ const ClaimPrizeDialog = ({ open, onClose, onSuccess, purchaseId, poolId, poolTi
             <div className="space-y-1.5">
               <Label className="text-sm">Nome Completo *</Label>
               <Input
-                className="bg-muted disabled:opacity-70"
+                className="disabled:opacity-70"
                 placeholder="Seu nome completo"
                 value={fullName}
                 readOnly
@@ -249,7 +249,7 @@ const ClaimPrizeDialog = ({ open, onClose, onSuccess, purchaseId, poolId, poolTi
             <div className="space-y-1.5">
               <Label className="text-sm">CPF *</Label>
               <Input
-                className="bg-muted disabled:opacity-70"
+                className="disabled:opacity-70"
                 placeholder="000.000.000-00"
                 value={cpf}
                 readOnly
@@ -260,14 +260,14 @@ const ClaimPrizeDialog = ({ open, onClose, onSuccess, purchaseId, poolId, poolTi
             <div className="space-y-1.5">
               <Label className="text-sm">Chave PIX *</Label>
               <Input
-                className="bg-muted"
+               
                 placeholder="CPF, e-mail, celular ou chave aleatória"
                 value={pixKey}
                 onChange={(e) => setPixKey(e.target.value)}
               />
               <div className="flex items-start gap-1.5 mt-1">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-600 font-medium">
+                <AlertTriangle className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />
+                <p className="text-xs text-warning font-medium">
                   A chave PIX deve estar no nome do titular ({fullName || 'seu nome'}).
                 </p>
               </div>

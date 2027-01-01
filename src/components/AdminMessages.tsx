@@ -31,7 +31,7 @@ const AdminMessages = ({ openPools, onSend }: { openPools: (MessagePool & { lott
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <section className="space-y-3 rounded-2xl bg-card p-4 sm:p-5">
         <h2 className="font-display text-lg font-bold text-foreground">Mensagens para o grupo</h2>
         <p className="text-sm text-muted-foreground">O site prepara o texto e você envia pelo seu WhatsApp.</p>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -43,13 +43,13 @@ const AdminMessages = ({ openPools, onSend }: { openPools: (MessagePool & { lott
           <Button variant="outline" className="h-12 justify-start" asChild><a href={GROUP_LINK} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-5 w-5" /> Abrir o grupo</a></Button>
         </div>
       </section>
-      <form onSubmit={save} className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <form onSubmit={save} className="space-y-3 rounded-2xl bg-card p-4 sm:p-5">
         <div>
           <Label htmlFor="support-phone" className="font-display text-lg font-bold">WhatsApp de atendimento</Label>
           <p className="mt-1 text-sm text-muted-foreground">Quem esquecer a senha fala com você neste número. Ele fica visível no site.</p>
         </div>
         <div className="flex gap-2">
-          <Input id="support-phone" type="tel" className="h-12 bg-muted text-base" placeholder="(00) 00000-0000" value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} />
+          <Input id="support-phone" type="tel" className="h-12 text-base" placeholder="(00) 00000-0000" value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} />
           <Button type="submit" disabled={saving} className="h-12 bg-gradient-green text-primary-foreground">Salvar</Button>
         </div>
         <p className="text-sm text-muted-foreground">Para responder: aba Usuários, busque a pessoa e toque em Nova senha. O link vai para o telefone do cadastro.</p>

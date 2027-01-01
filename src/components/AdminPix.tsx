@@ -32,7 +32,7 @@ const AdminPix = () => {
   }, []);
 
   return (
-    <div className="rounded-xl border border-border bg-card p-6 space-y-6">
+    <div className="rounded-2xl bg-card p-6 space-y-6">
       <div>
         <h3 className="font-display text-lg font-bold text-foreground mb-2">Pagamentos para revisar</h3>
         <p className="text-sm text-muted-foreground mb-3">

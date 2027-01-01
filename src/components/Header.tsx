@@ -1,156 +1,80 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { HelpCircle, Home, LogIn, LogOut, Menu, Settings, Ticket, Trophy, UserPlus } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
-import { LogOut, Settings, User, Menu, Home, Trophy, HelpCircle, History } from 'lucide-react';
-import logo from '@/assets/logo.png';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import logo from '@/assets/logo-menu.png';
 
 const Header = () => {
   const { user, isAdmin, signOut } = useAuth();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
-  const isActive = (path: string) => location.pathname === path;
-
-  const NavItems = ({ mobile = false }: { mobile?: boolean }) => {
-    const baseClass = mobile
-      ? 'flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors'
-      : '';
-    const activeClass = mobile ? 'bg-primary/10 text-primary' : '';
-    const inactiveClass = mobile ? 'text-muted-foreground hover:bg-muted hover:text-foreground' : '';
-
-    if (!user) {
-      return (
-        <>
-          {mobile ? (
-            <>
-              <Link to="/resultados" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/resultados') ? activeClass : inactiveClass}`}>
-                <History className="h-5 w-5" /> Resultados
-              </Link>
-              <Link to="/faq" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/faq') ? activeClass : inactiveClass}`}>
-                <HelpCircle className="h-5 w-5" /> Dúvidas
-              </Link>
-              <Link to="/login" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/login') ? activeClass : inactiveClass}`}>
-                <User className="h-5 w-5" /> Entrar
-              </Link>
-              <Link to="/register" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/register') ? activeClass : inactiveClass}`}>
-                <Trophy className="h-5 w-5" /> Cadastrar
-              </Link>
-            </>
-          ) : (
-            <>
-              <Link to="/resultados">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                  <History className="mr-1.5 h-4 w-4" /> Resultados
-                </Button>
-              </Link>
-              <Link to="/faq">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                  <HelpCircle className="mr-1.5 h-4 w-4" /> Dúvidas
-                </Button>
-              </Link>
-              <Link to="/login">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">Entrar</Button>
-              </Link>
-              <Link to="/register">
-                <Button size="sm" className="bg-gradient-green hover:opacity-90 text-primary-foreground">Cadastrar</Button>
-              </Link>
-            </>
-          )}
-        </>
-      );
-    }
-
-    return (
-      <>
-        {mobile ? (
-          <>
-            <Link to="/" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/') ? activeClass : inactiveClass}`}>
-              <Home className="h-5 w-5" /> Início
-            </Link>
-            <Link to="/dashboard" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/dashboard') ? activeClass : inactiveClass}`}>
-              <User className="h-5 w-5" /> Meus Bolões
-            </Link>
-            <Link to="/resultados" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/resultados') ? activeClass : inactiveClass}`}>
-              <History className="h-5 w-5" /> Resultados
-            </Link>
-            <Link to="/faq" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/faq') ? activeClass : inactiveClass}`}>
-              <HelpCircle className="h-5 w-5" /> Dúvidas
-            </Link>
-            {isAdmin && (
-              <Link to="/admin" onClick={() => setOpen(false)} className={`${baseClass} ${isActive('/admin') ? activeClass : inactiveClass}`}>
-                <Settings className="h-5 w-5" /> Painel Admin
-              </Link>
-            )}
-            <button onClick={() => { signOut(); setOpen(false); }} className={`${baseClass} ${inactiveClass} w-full text-left`}>
-              <LogOut className="h-5 w-5" /> Sair
-            </button>
-          </>
-        ) : (
-          <>
-            <Link to="/dashboard">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                <User className="mr-1.5 h-4 w-4" /> Meus Bolões
-              </Button>
-            </Link>
-            <Link to="/resultados">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                <History className="mr-1.5 h-4 w-4" /> Resultados
-              </Button>
-            </Link>
-            {isAdmin && (
-              <Link to="/admin">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                  <Settings className="mr-1.5 h-4 w-4" /> Admin
-                </Button>
-              </Link>
-            )}
-            <Button variant="ghost" size="sm" onClick={signOut} className="text-muted-foreground hover:text-foreground">
-              <LogOut className="mr-1.5 h-4 w-4" /> Sair
-            </Button>
-          </>
-        )}
-      </>
-    );
-  };
+  const main = [
+    { to: '/', label: 'Bolões', icon: Home },
+    ...(user ? [{ to: '/dashboard', label: 'Meus bolões', icon: Ticket }] : []),
+    { to: '/resultados', label: 'Resultados', icon: Trophy },
+  ];
+  const help = { to: '/faq', label: 'Dúvidas', icon: HelpCircle };
+  const admin = { to: '/admin', label: 'Painel', icon: Settings };
+  const menu = [...main, help, ...(isAdmin ? [admin] : []), ...(user ? [] : [{ to: '/login', label: 'Entrar', icon: LogIn }, { to: '/login?mode=register', label: 'Criar conta', icon: UserPlus }])];
+  // no celular, quem está logado navega com o polegar
+  const bottom = [...main, isAdmin ? admin : help];
+  const current = (to: string) => (pathname === to ? 'page' as const : undefined);
 
   return (
-    <header className="sticky top-0 z-50 glass border-b border-border/70 shadow-lg shadow-black/10">
-      <div className="container mx-auto flex items-center justify-between px-4 py-2">
-        <Link to="/" className="flex items-center gap-2">
-          <img src={logo} alt="Sorte Compartilhada" className="h-12 sm:h-14 w-auto" />
-        </Link>
+    <>
+      <header className="on-mata sticky top-0 z-40 bg-mata text-white">
+        <div className="container mx-auto flex h-16 items-center justify-between gap-4 px-4">
+          <Link to="/" className="shrink-0"><img src={logo} alt="Sorte Compartilhada" className="h-[3.25rem] w-auto" /></Link>
 
-        <nav className="hidden sm:flex items-center gap-3">
-          <NavItems />
+          <nav aria-label="Principal" className="hidden items-center gap-1 md:flex">
+            {[...main, help, ...(isAdmin ? [admin] : [])].map((i) => (
+              <Link key={i.to} to={i.to} aria-current={current(i.to)} className="flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white aria-[current=page]:text-secondary">{i.label}</Link>
+            ))}
+            {user ? (
+              <button onClick={signOut} className="ml-2 flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white"><LogOut className="h-4 w-4" /> Sair</button>
+            ) : (
+              <>
+                <Link to="/login" className="ml-2 flex h-10 items-center rounded-lg border border-white/40 px-4 text-sm font-semibold hover:bg-white/10">Entrar</Link>
+                <Link to="/login?mode=register" className="ml-1 flex h-10 items-center rounded-lg bg-secondary px-4 text-sm font-bold text-secondary-foreground hover:bg-secondary/90">Criar conta</Link>
+              </>
+            )}
+          </nav>
+
+          <div className="flex items-center gap-1 md:hidden">
+            {!user && <Link to="/login" className="flex h-10 items-center rounded-lg border border-white/40 px-4 text-sm font-semibold">Entrar</Link>}
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger asChild>
+                <button aria-label="Abrir menu" className="flex h-11 w-11 items-center justify-center rounded-lg"><Menu className="h-6 w-6" /></button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-72 border-0 bg-card p-0">
+                <SheetTitle className="sr-only">Menu</SheetTitle>
+                <div className="bg-mata px-4 py-4"><img src={logo} alt="" className="h-14 w-auto" /></div>
+                {user && <p className="truncate px-5 pt-4 text-sm text-muted-foreground">{user.user_metadata?.full_name || user.email}</p>}
+                <nav aria-label="Menu" className="flex flex-col p-2">
+                  {menu.map((i) => (
+                    <Link key={i.to} to={i.to} onClick={() => setOpen(false)} aria-current={current(i.to)} className="flex min-h-12 items-center gap-3 rounded-lg px-3 font-semibold text-foreground hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"><i.icon className="h-5 w-5" /> {i.label}</Link>
+                  ))}
+                  {user && <button onClick={() => { signOut(); setOpen(false); }} className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-left font-semibold text-foreground hover:bg-muted"><LogOut className="h-5 w-5" /> Sair</button>}
+                </nav>
+              </SheetContent>
+            </Sheet>
+          </div>
+        </div>
+      </header>
+
+      {user && (
+        <nav aria-label="Atalhos" className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+          {bottom.map((i) => (
+            <Link key={i.to} to={i.to} aria-current={current(i.to)} className="group flex h-[4.25rem] flex-col items-center justify-center gap-1 text-xs font-semibold text-muted-foreground aria-[current=page]:text-primary">
+              <span className="flex h-7 w-12 items-center justify-center rounded-full group-aria-[current=page]:bg-secondary group-aria-[current=page]:text-secondary-foreground"><i.icon className="h-5 w-5" /></span>
+              {i.label}
+            </Link>
+          ))}
         </nav>
-
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild className="sm:hidden">
-            <Button variant="ghost" size="icon" aria-label="Abrir menu" className="text-foreground">
-              <Menu className="h-6 w-6" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="right" className="w-72 bg-card border-border p-0">
-            <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
-            <div className="flex flex-col h-full">
-              <div className="flex items-center gap-2 p-4 border-b border-border">
-                <img src={logo} alt="Sorte Compartilhada" className="h-12 w-auto" />
-              </div>
-              <nav className="flex-1 flex flex-col gap-1 p-3">
-                <NavItems mobile />
-              </nav>
-              {user && (
-                <div className="p-4 border-t border-border">
-                  <p className="text-xs text-muted-foreground truncate">{user.user_metadata?.full_name || user.email}</p>
-                </div>
-              )}
-            </div>
-          </SheetContent>
-        </Sheet>
-      </div>
-    </header>
+      )}
+    </>
   );
 };
 

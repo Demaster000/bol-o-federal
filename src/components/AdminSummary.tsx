@@ -47,10 +47,10 @@ const AdminSummary = ({ pools, onOpen }: AdminSummaryProps) => {
   return (
     <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {items.map((i) => (
-        <button key={i.label} type="button" onClick={() => onOpen(i.tab)} className={`rounded-xl border bg-card p-4 text-left transition-colors hover:bg-muted ${i.alert ? 'border-secondary' : 'border-border'}`}>
-          <span className="block text-sm text-muted-foreground">{i.label}</span>
-          <span className={`block font-display text-xl font-bold ${i.alert ? 'text-secondary' : 'text-foreground'}`}>{i.value}</span>
-          <span className="block text-xs text-muted-foreground">{i.note}</span>
+        <button key={i.label} type="button" onClick={() => onOpen(i.tab)} className={`rounded-2xl p-4 text-left ${i.alert ? 'bg-secondary text-secondary-foreground hover:bg-secondary/90' : 'bg-card text-foreground hover:bg-accent'}`}>
+          <span className="block text-sm font-medium">{i.label}</span>
+          <span className={`block font-display text-2xl font-extrabold`}>{i.value}</span>
+          <span className="block text-sm opacity-80">{i.note}</span>
         </button>
       ))}
     </div>

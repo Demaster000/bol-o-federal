@@ -14,13 +14,16 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        display: ['Space Grotesk', 'sans-serif'],
+        sans: ['"Archivo Variable"', 'Arial', 'sans-serif'],
+        display: ['"Archivo Variable", Arial, sans-serif', { fontVariationSettings: '"wdth" 114' }],
       },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
+        warning: "hsl(var(--warning))",
+        info: "hsl(var(--info))",
+        mata: "hsl(var(--mata))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {

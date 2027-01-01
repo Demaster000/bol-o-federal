@@ -87,7 +87,7 @@ const CpfRequiredDialog = () => {
 
         <div className="space-y-4">
           <div className="flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3">
-            <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <p className="text-sm text-foreground">
               A chave PIX para recebimento de prêmios deverá estar <strong>no nome do titular</strong> deste CPF.
             </p>
@@ -96,7 +96,7 @@ const CpfRequiredDialog = () => {
           <div className="space-y-1.5">
             <Label className="text-sm">CPF *</Label>
             <Input
-              className="bg-muted"
+             
               placeholder="000.000.000-00"
               value={cpf}
               onChange={(e) => setCpf(formatCpf(e.target.value))}

@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
-import { AlertCircle, Eye, EyeOff, LogIn, UserPlus, Gift, MessageCircle } from 'lucide-react';
+import { Eye, EyeOff, LogIn, UserPlus, Gift, MessageCircle } from 'lucide-react';
 import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import { loginWithCpf } from '@/lib/guest';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/logo-menu.png';
+import Clover from '@/components/Clover';
 
 const Login = () => {
   const [searchParams] = useSearchParams();
@@ -138,44 +139,27 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <div className="absolute inset-0 bg-gradient-hero opacity-50" />
-      <div className="relative w-full max-w-md space-y-6">
-        {/* Header */}
-        <div className="text-center">
-          <div className="inline-flex items-center">
-            <img src={logo} alt="Sorte Compartilhada" className="h-16 w-auto" />
-          </div>
-          <h1 className="mt-4 font-display text-2xl font-bold text-foreground">
-            {mode === 'login' ? 'Bem-vindo de volta' : 'Criar conta'}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {mode === 'login' 
-              ? 'Entre para participar dos bolões' 
-              : 'Cadastre-se para começar a jogar'}
+    <div className="on-mata relative flex min-h-screen items-center justify-center overflow-hidden bg-mata px-4 py-8">
+      <Clover className="pointer-events-none absolute -right-40 -top-32 hidden w-[36rem] opacity-25 md:block" />
+      <Clover className="pointer-events-none absolute -bottom-40 -left-40 hidden w-[36rem] opacity-25 md:block" />
+      <div className="relative w-full max-w-md space-y-5">
+        <div className="text-center text-white">
+          <Link to="/" className="inline-block"><img src={logo} alt="Sorte Compartilhada, ir para o início" className="h-28 w-auto" /></Link>
+          <h1 className="mt-3 text-3xl font-extrabold">{mode === 'login' ? 'Entrar na sua conta' : 'Criar conta'}</h1>
+          <p className="mt-1 text-white/85">
+            {mode === 'login'
+              ? (poolId ? 'Entre para comprar com os dados do seu cadastro.' : 'Veja suas cotas, resultados e prêmios.')
+              : 'Acompanhe suas cotas e ganhe indicando amigos.'}
           </p>
         </div>
 
-        {/* Alert if redirected from pool link */}
-        {poolId && (
-          <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 flex gap-3">
-            <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-amber-900">Autenticação obrigatória</p>
-              <p className="text-xs text-amber-800 mt-1">
-                Você precisa estar logado para comprar cotas do bolão.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Referral alert */}
         {refCode && mode === 'register' && (
-          <div className="rounded-lg border border-primary/50 bg-primary/10 p-4 flex gap-3">
-            <Gift className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+          <div className="rounded-xl bg-secondary p-4 flex gap-3">
+            <Gift className="h-5 w-5 text-secondary-foreground flex-shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className="text-sm font-medium text-foreground">Você foi indicado! 🎉</p>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="font-bold text-secondary-foreground">Você foi indicado</p>
+              <p className="text-sm text-secondary-foreground mt-1">
                 Cadastre-se e ao comprar cotas, quem te indicou ganha 1 cota grátis do mesmo sorteio!
               </p>
             </div>
@@ -183,13 +167,13 @@ const Login = () => {
         )}
 
         {/* Mode Toggle */}
-        <div className="flex gap-2 rounded-lg border border-border bg-muted/50 p-1">
+        <div className="flex gap-1 rounded-xl bg-white/10 p-1">
           <button
             onClick={() => setMode('login')}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md font-medium text-sm transition-all ${
+            className={`flex-1 flex items-center justify-center gap-2 min-h-11 px-3 rounded-lg font-semibold ${
               mode === 'login'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-white text-foreground'
+                : 'text-white/85 hover:text-white'
             }`}
           >
             <LogIn className="h-4 w-4" />
@@ -197,19 +181,19 @@ const Login = () => {
           </button>
           <button
             onClick={() => setMode('register')}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md font-medium text-sm transition-all ${
+            className={`flex-1 flex items-center justify-center gap-2 min-h-11 px-3 rounded-lg font-semibold ${
               mode === 'register'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-white text-foreground'
+                : 'text-white/85 hover:text-white'
             }`}
           >
             <UserPlus className="h-4 w-4" />
-            Cadastro
+            Criar conta
           </button>
         </div>
 
         {/* Forms */}
-        <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <div className="rounded-2xl bg-card p-5 sm:p-6 space-y-4">
           {mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
@@ -223,7 +207,7 @@ const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="bg-muted"
+                  className="h-12"
                   disabled={loading}
                 />
               </div>
@@ -237,13 +221,14 @@ const Login = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="bg-muted pr-10"
+                    className="h-12 pr-12"
                     disabled={loading}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label="Mostrar ou ocultar a senha"
+                    className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center text-muted-foreground hover:text-foreground"
                     disabled={loading}
                   >
                     {showPassword ? (
@@ -257,7 +242,7 @@ const Login = () => {
               <Button 
                 type="submit" 
                 disabled={loading} 
-                className="w-full bg-gradient-green hover:opacity-90 text-primary-foreground font-display font-semibold"
+                size="lg" className="w-full font-bold"
               >
                 {loading ? 'Entrando...' : 'Entrar'}
               </Button>
@@ -282,7 +267,7 @@ const Login = () => {
                   onChange={(e) => setCpf(formatCpf(e.target.value))}
                   maxLength={14}
                   required
-                  className="bg-muted"
+                  className="h-12"
                   disabled={loading}
                 />
               </div>
@@ -294,7 +279,7 @@ const Login = () => {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
-                  className="bg-muted"
+                  className="h-12"
                   disabled={loading}
                 />
               </div>
@@ -306,12 +291,12 @@ const Login = () => {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   required
-                  className="bg-muted"
+                  className="h-12"
                   disabled={loading}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="register-email">Email</Label>
+                <Label htmlFor="register-email">E-mail</Label>
                 <Input
                   id="register-email"
                   type="email"
@@ -319,7 +304,7 @@ const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="bg-muted"
+                  className="h-12"
                   disabled={loading}
                 />
               </div>
@@ -333,13 +318,14 @@ const Login = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="bg-muted pr-10"
+                    className="h-12 pr-12"
                     disabled={loading}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label="Mostrar ou ocultar a senha"
+                    className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center text-muted-foreground hover:text-foreground"
                     disabled={loading}
                   >
                     {showPassword ? (
@@ -360,13 +346,14 @@ const Login = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    className="bg-muted pr-10"
+                    className="h-12 pr-12"
                     disabled={loading}
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label="Mostrar ou ocultar a senha"
+                    className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center text-muted-foreground hover:text-foreground"
                     disabled={loading}
                   >
                     {showConfirmPassword ? (
@@ -378,24 +365,24 @@ const Login = () => {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-2 text-center">
-                ⚠️ A chave PIX para recebimento de prêmios deverá estar <strong>no nome do titular</strong> cadastrado.
+                Os prêmios só são pagos para uma chave PIX <strong>no nome do titular</strong> do cadastro.
               </p>
               <Button 
                 type="submit" 
                 disabled={loading} 
-                className="w-full bg-gradient-green hover:opacity-90 text-primary-foreground font-display font-semibold"
+                size="lg" className="w-full font-bold"
               >
-                {loading ? 'Cadastrando...' : 'Cadastrar'}
+                {loading ? 'Criando...' : 'Criar conta'}
               </Button>
             </form>
           )}
         </div>
 
         {/* Info Text */}
-        <p className="text-center text-xs text-muted-foreground">
+        <p className="text-center text-sm text-white/85">
           {mode === 'login' 
-            ? 'Não tem conta? Clique em "Cadastro" acima para criar uma.'
-            : 'Já tem conta? Clique em "Entrar" acima para fazer login.'}
+            ? 'Não precisa de conta para comprar. Escolha um bolão e pague por PIX.'
+            : 'Comprou pelo link do grupo? Entre com o seu CPF e a senha que você criou.'}
         </p>
       </div>
       <ForgotPasswordDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen} />
