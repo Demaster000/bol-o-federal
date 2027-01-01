@@ -21,6 +21,11 @@ LT="$(api "$U/rest/v1/lottery_types?select=id&name=eq.Mega-Sena" | j '[0]["id"]'
 B="{\"lottery_type_id\":\"$LT\",\"title\":\"Teste\",\"price_per_quota\":10,\"total_quotas\":3,\"draw_date\":\"$(date -u -d '+3 days' +%FT%TZ)\"}"
 [ "$(api -o /dev/null -w '%{http_code}' "$U/rest/v1/pools" -d "$B")" = 403 ] || erro "um usuário comum conseguiu criar bolão"; passo "usuário comum não cria bolão"
 sql -c "insert into user_roles(user_id,role) select id,'admin' from auth.users" ; P="$(api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "$B" | j '[0]["id"]')" || erro "o administrador não conseguiu criar bolão"; passo "administrador cria bolão"
+novo() { api "$U/rest/v1/pools" -d "$(echo "$B" | python3 -c "import sys,json;d=json.load(sys.stdin);d.update(json.loads(sys.argv[1]));print(json.dumps(d))" "$1")"; }
+novo '{"draw_date":null}' | grep -q 'Informe a data' || erro "abriu bolão sem data do sorteio"
+novo "{\"draw_date\":\"$(date -u -d '+4 hours' +%FT%TZ)\"}" | grep -q 'prazo já passou' || erro "abriu bolão com o prazo vencido"
+[ -z "$(novo '{"draw_date":null,"status":"draft","title":"Sem data"}')" ] || erro "não salvou rascunho sem data"
+api -X PATCH "$U/rest/v1/pools?title=eq.Sem%20data" -d '{"status":"open"}' | grep -q 'Informe a data' || erro "publicou rascunho sem data"; sql -c "delete from pools where title='Sem data'"; passo "data do sorteio obrigatória"
 C="{\"pool_id\":\"$P\",\"quantity\":2,\"method\":\"PIX\",\"cpfCnpj\":\"12345678909\",\"name\":\"Teste\"}"
 R="$(api "$U/functions/v1/asaas-create-charge" -d "$C")"; echo "$R" | grep -q 000201PIX || erro "a cobrança PIX não saiu: $R"; passo "QR Code do PIX gerado"; ID="$(echo "$R" | j '["payment_id"]')"
 api "$U/functions/v1/asaas-create-charge" -d "$C" | grep -q 'Insufficient' || erro "vendeu acima do limite"; passo "não vende acima do limite"
