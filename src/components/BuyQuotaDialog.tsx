@@ -1,4 +1,5 @@
 import { brl } from '@/lib/money';
+import { maskCpf, validCpf } from '@/lib/guest';
 import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -34,7 +35,8 @@ type PixState = {
 const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDialogProps) => {
   const [quantity, setQuantity] = useState(1);
   const [buyer, setBuyer] = useState({ name: '', cpf: '' });
-  const [editBuyer, setEditBuyer] = useState(false);
+  const [profileGap, setProfileGap] = useState(false);
+  const [loadingBuyer, setLoadingBuyer] = useState(false);
   const [loading, setLoading] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -49,17 +51,23 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
   const maxQuantity = Math.min(1000, Math.max(1, left));
   const changeQuantity = (n: number) => setQuantity(Math.min(maxQuantity, Math.max(1, n || 1)));
   const cpfDigits = buyer.cpf.replace(/\D/g, '');
-  const maskedCpf = `***.${cpfDigits.slice(3, 6)}.${cpfDigits.slice(6, 9)}-**`;
 
-  // Nome e CPF vêm do cadastro
+  // Nome e CPF vêm do cadastro. Depende só do id: a sessão se renova ao voltar do app do banco e não pode apagar o que foi digitado
+  const userId = user?.id;
+  const meta = user?.user_metadata;
   useEffect(() => {
-    if (!open || !user) return;
-    supabase.from('profiles').select('full_name, cpf').eq('user_id', user.id).single().then(({ data }) => {
-      const name = data?.full_name ?? '', cpf = data?.cpf ?? '';
-      setBuyer({ name, cpf });
-      setEditBuyer(!name || cpf.replace(/\D/g, '').length !== 11);
+    if (!open || !userId) return;
+    let active = true;
+    setLoadingBuyer(true);
+    supabase.from('profiles').select('full_name, cpf').eq('user_id', userId).maybeSingle().then(({ data }) => {
+      if (!active) return;
+      setBuyer({ name: data?.full_name || meta?.full_name || '', cpf: maskCpf(data?.cpf || meta?.cpf || '') });
+      setProfileGap(!data?.full_name || !data?.cpf);
+      setLoadingBuyer(false);
     });
-  }, [open, user]);
+    return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, userId]);
 
   // Reabre um PIX que ainda está no prazo
   useEffect(() => {
@@ -208,6 +216,13 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
         totalAmount: data.total_amount,
         expiresAt: data.expires_at,
       });
+
+      // Cadastro incompleto: guarda o que foi digitado para não pedir de novo na próxima compra
+      if (profileGap) {
+        const { data: p } = await supabase.from('profiles').select('full_name, cpf').eq('user_id', user.id).maybeSingle();
+        if (p && !p.full_name) await supabase.from('profiles').update({ full_name: buyer.name.trim() }).eq('user_id', user.id);
+        if (p && !p.cpf) await supabase.from('profiles').update({ cpf: cpfDigits }).eq('user_id', user.id);
+      }
 
       // Start polling for payment confirmation
       startPolling(data.payment_id);
@@ -392,17 +407,14 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
             {!pool.unlimited_quotas && <p className="mt-2 text-xs text-muted-foreground">{left} {left === 1 ? 'cota disponível' : 'cotas disponíveis'}</p>}
           </div>
 
-          {editBuyer ? (
-            <div className="space-y-3">
-              <div className="space-y-1.5"><Label htmlFor="buyer-name">Nome completo</Label><Input id="buyer-name" autoComplete="name" className="h-11 bg-muted" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} /></div>
-              <div className="space-y-1.5"><Label htmlFor="buyer-cpf">CPF</Label><Input id="buyer-cpf" inputMode="numeric" maxLength={14} className="h-11 bg-muted" value={buyer.cpf} onChange={(e) => setBuyer({ ...buyer, cpf: e.target.value })} /></div>
+          <div className="space-y-3">
+            <div className="space-y-1.5"><Label htmlFor="buyer-name">Nome completo</Label><Input id="buyer-name" autoComplete="name" disabled={loadingBuyer} className="h-12 bg-muted text-base" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} /></div>
+            <div className="space-y-1.5">
+              <Label htmlFor="buyer-cpf">CPF</Label>
+              <Input id="buyer-cpf" inputMode="numeric" placeholder="000.000.000-00" disabled={loadingBuyer} className="h-12 bg-muted text-base" value={buyer.cpf} onChange={(e) => setBuyer({ ...buyer, cpf: maskCpf(e.target.value) })} />
+              {cpfDigits.length === 11 && !validCpf(buyer.cpf) && <p className="text-sm text-red-400" role="alert">CPF inválido. Confira os números.</p>}
             </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3 text-sm">
-              <p className="min-w-0 truncate text-foreground">{buyer.name}<span className="block text-muted-foreground">CPF {maskedCpf}</span></p>
-              <Button variant="ghost" size="sm" onClick={() => setEditBuyer(true)}>Alterar</Button>
-            </div>
-          )}
+          </div>
 
           <BuyTerms accepted={accepted} onChange={setAccepted} />
         </div>
@@ -412,7 +424,7 @@ const BuyQuotaDialog = ({ pool, open, onClose, onSuccess, resume }: BuyQuotaDial
           <p className="mb-3 flex items-baseline justify-between text-sm text-muted-foreground">
             {quantity} {quantity === 1 ? 'cota' : 'cotas'} <span className="font-display text-2xl font-bold text-foreground">{brl(total)}</span>
           </p>
-          <Button size="lg" onClick={handleGeneratePix} disabled={loading || !accepted || !buyer.name.trim() || cpfDigits.length !== 11} className="w-full bg-gradient-green font-display font-semibold text-primary-foreground hover:opacity-90">
+          <Button size="lg" onClick={handleGeneratePix} disabled={loading || !accepted || loadingBuyer || !buyer.name.trim() || !validCpf(buyer.cpf)} className="w-full bg-gradient-green font-display font-semibold text-primary-foreground hover:opacity-90">
             {loading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Gerando PIX...</> : <><QrCode className="mr-2 h-5 w-5" /> Pagar com PIX</>}
           </Button>
         </div>
