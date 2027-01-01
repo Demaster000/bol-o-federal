@@ -51,6 +51,21 @@ fn whatsapp-reset-password "{\"action\":\"login\",\"cpf\":\"52998224725\",\"pass
 [ "$(minhas)" = 2 ] || erro "a segunda compra não entrou na conta"; passo "compra nova junta na conta que já existe"
 comprar 39053344705 11966665555; comprar 39053344705 11966665555; fn asaas-create-charge "$(G 39053344705 11966665555)" | grep -q '2 PIX em aberto' || erro "deixou prender cotas sem limite"; passo "limite de reservas sem pagar"
 [ "$(curl -sS -H "apikey: $A" -H "Authorization: Bearer $TK2" "$U/rest/v1/guest_buyers?select=id,cpf" | j '.__len__()')" = 0 ] || erro "um cliente viu dados de outros compradores"; passo "dados dos compradores protegidos"
+# link de nova senha: só o administrador gera, vale uma vez
+W2="$(sql -c "select user_id from profiles where cpf='52998224725'")"
+link() { api "$U/functions/v1/whatsapp-reset-password" -d "{\"action\":\"create_link\",\"user_id\":\"$1\"}" | j '["token"]'; }
+usar() { fn whatsapp-reset-password "{\"action\":\"use_link\",\"token\":\"$1\",\"password\":\"$2\"}"; }
+entra() { fn whatsapp-reset-password "{\"action\":\"login\",\"cpf\":\"$1\",\"password\":\"$2\"}" | grep -q access_token; }
+curl -sS -H "apikey: $A" -H "Authorization: Bearer $TK2" "$U/functions/v1/whatsapp-reset-password" -d "{\"action\":\"create_link\",\"user_id\":\"$W2\"}" | grep -q 'Acesso negado' || erro "um cliente gerou link de senha"
+L1="$(link "$W2")" || erro "o link de senha não foi gerado"; L2="$(link "$W2")"
+usar "$L1" senha-do-link-1 | grep -q 'já foi usado' || erro "o link antigo continuou valendo"
+usar "$L2" senha-do-link-2 | grep -q access_token || erro "o link não trocou a senha"
+usar "$L2" senha-do-link-3 | grep -q 'já foi usado' || erro "o link funcionou duas vezes"
+entra 52998224725 senha-do-link-2 || erro "não entrou com a senha nova"; entra 52998224725 senha-nova-1 && erro "a senha antiga continuou valendo"; passo "link de nova senha"
+pagar; GU="$(sql -c "select user_id from pix_payments where id='$ID'")"; L="$(link "$GU")" || erro "não gerou link para quem comprou sem conta"
+usar "$L" senha-convidado | grep -q access_token && entra 39053344705 senha-convidado || erro "quem comprou sem conta não criou a senha pelo link"; passo "link para quem comprou sem conta"
+curl -sS -X PATCH -H "apikey: $A" -H "Authorization: Bearer $TK2" -H 'Content-Type: application/json' "$U/rest/v1/site_settings?id=eq.true" -d '{"support_phone":"1"}' >/dev/null
+[ -z "$(sql -c "select support_phone from site_settings")" ] || erro "um cliente mudou o telefone de atendimento"
 D="$(api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "${B/\"title\"/\"status\":\"draft\",\"title\"}" | j '[0]["id"]')" || erro "o rascunho não foi criado"
 [ "$(curl -sS -m 60 -H "apikey: $A" "$U/rest/v1/pools?select=id&id=eq.$D")" = "[]" ] || erro "o rascunho aparece para o público"; passo "rascunho só para administradores"
 K="$(sql -c "select id from pool_purchases where pool_id='$P'")"; I="$(sql -c "select user_id from pool_purchases where pool_id='$P'")"
@@ -58,6 +73,7 @@ Q="{\"user_id\":\"$I\",\"pool_id\":\"$P\",\"purchase_id\":\"$K\",\"cpf\":\"12345
 [ "$(api -o /dev/null -w '%{http_code}' "$U/rest/v1/prize_claims" -d "$Q")" = 400 ] || erro "aceitou pedido de prêmio antes do sorteio"
 sql -c "update pools set status='drawn', prize_amount=100 where id='$P'"; api "$U/rest/v1/prize_claims" -d "$Q" >/dev/null
 [ "$(sql -c "select amount from prize_claims")" = 90.00 ] || erro "o valor do prêmio não foi calculado pelo banco"; passo "prêmio calculado pelo banco"
-[ "$(curl -sS -m 60 -o /dev/null -w '%{http_code}' "$U/functions/v1/whatsapp-send" -d '{"type":"test"}')" = 403 ] || erro "o WhatsApp está aberto para qualquer um"; passo "WhatsApp protegido"
+[ "$(api -o /dev/null -w '%{http_code}' "$U/functions/v1/whatsapp-send" -d '{"type":"test"}')" = 410 ] || erro "o envio antigo do WhatsApp ainda responde"
+[ "$(sql -c "select count(*) from cron.job where jobname like 'whatsapp%'")" = 0 ] || erro "o agendador do WhatsApp continua ligado"; passo "API do WhatsApp desligada"
 docker exec supabase-db pg_dump -U supabase_admin -Fc postgres | wc -c | awk '$1<10000{exit 1}' || erro "a cópia de segurança falhou"; passo "cópia de segurança"
 docker stats --no-stream --format '{{.Name}}: {{.MemUsage}}'; echo "TUDO CERTO"

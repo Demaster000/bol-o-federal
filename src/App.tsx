@@ -14,6 +14,7 @@ import FAQ from "./pages/FAQ";
 import Results from "./pages/Results";
 import NotFound from "./pages/NotFound";
 import PoolPage from "./pages/PoolPage";
+import NewPassword from "./pages/NewPassword";
 
 const queryClient = new QueryClient();
 
@@ -27,6 +28,7 @@ const App = () => (
           <CpfRequiredDialog />
           <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/nova-senha" element={<NewPassword />} />
             <Route path="/bolao/:id" element={<PoolPage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />

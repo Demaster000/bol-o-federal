@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { AlertCircle, Eye, EyeOff, LogIn, UserPlus, Gift, MessageCircle } from 'lucide-react';
-import WhatsAppResetDialog from '@/components/WhatsAppResetDialog';
+import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import { loginWithCpf } from '@/lib/guest';
 import logo from '@/assets/logo.png';
 
@@ -398,7 +398,7 @@ const Login = () => {
             : 'Já tem conta? Clique em "Entrar" acima para fazer login.'}
         </p>
       </div>
-      <WhatsAppResetDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen} />
+      <ForgotPasswordDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen} />
     </div>
   );
 };
