@@ -173,6 +173,39 @@ export type Database = {
         }
         Relationships: []
       }
+      guest_buyers: {
+        Row: {
+          id: string
+          full_name: string
+          cpf: string
+          phone: string
+          accepted_terms_at: string
+          created_at: string
+          claimed_by: string | null
+          claimed_at: string | null
+        }
+        Insert: {
+          id?: string
+          full_name?: string
+          cpf?: string
+          phone?: string
+          accepted_terms_at?: string
+          created_at?: string
+          claimed_by?: string | null
+          claimed_at?: string | null
+        }
+        Update: {
+          id?: string
+          full_name?: string
+          cpf?: string
+          phone?: string
+          accepted_terms_at?: string
+          created_at?: string
+          claimed_by?: string | null
+          claimed_at?: string | null
+        }
+        Relationships: []
+      }
       lottery_types: {
         Row: {
           active: boolean | null

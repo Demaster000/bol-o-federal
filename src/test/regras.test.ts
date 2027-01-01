@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brl } from '@/lib/money';
+import { maskPhone, validCpf } from "@/lib/guest";
 import { countHits, gamesFromText, readGames } from '@/lib/games';
 
 const s = (t: string) => t.replace(/\s/g, ' ');
@@ -18,5 +19,11 @@ describe('jogos', () => {
     const g = ['04', '12', '23', '31', '45', '59'];
     expect(countHits(g, '4 12 23 1 2 3', 'Mega-Sena')).toBe(3);
     expect(countHits(g, '', 'Mega-Sena')).toBeNull(); expect(countHits(g, '4 12', 'Super Sete')).toBeNull();
+  });
+});
+describe('dados de quem compra', () => {
+  it('confere CPF e telefone', () => {
+    expect(validCpf('529.982.247-25')).toBe(true); expect(validCpf('529.982.247-24')).toBe(false); expect(validCpf('111.111.111-11')).toBe(false);
+    expect(maskPhone('11988887777')).toBe('(11) 98888-7777'); expect(maskPhone('1133334444')).toBe('(11) 3333-4444');
   });
 });

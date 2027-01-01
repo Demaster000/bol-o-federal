@@ -28,7 +28,7 @@ import { gamesFromText, readGames } from '@/lib/games';
 import { Navigate } from 'react-router-dom';
 
 type PoolWithType = Tables<'pools'> & { lottery_types: Tables<'lottery_types'> | null };
-type PurchaseWithProfile = Tables<'pool_purchases'> & { profile_name?: string; profile_phone?: string };
+type PurchaseWithProfile = Tables<'pool_purchases'> & { profile_name?: string; profile_phone?: string; guest?: boolean };
 
 const DEFAULT_DESCRIPTION = `📋 COMO PARTICIPAR:
 
@@ -418,14 +418,19 @@ const Admin = () => {
       .order('created_at', { ascending: false });
     if (purchases && purchases.length > 0) {
       const userIds = [...new Set(purchases.map(p => p.user_id))];
-      const { data: profiles } = await supabase.from('profiles').select('*').in('user_id', userIds);
-      const profileMap = new Map(profiles?.map(p => [p.user_id, { name: p.full_name, phone: p.phone }]) ?? []);
+      const [{ data: profiles }, { data: guests }] = await Promise.all([
+        supabase.from('profiles').select('*').in('user_id', userIds),
+        supabase.from('guest_buyers').select('id, full_name, phone').in('id', userIds),
+      ]);
+      const profileMap = new Map(profiles?.map(p => [p.user_id, { name: p.full_name, phone: p.phone, guest: false }]) ?? []);
+      guests?.forEach((g) => profileMap.set(g.id, { name: g.full_name, phone: g.phone.replace(/^55/, ''), guest: true }));
       setPoolPurchases(purchases.map(p => {
         const profile = profileMap.get(p.user_id);
         return { 
           ...p, 
           profile_name: profile?.name ?? undefined,
-          profile_phone: profile?.phone ?? undefined
+          profile_phone: profile?.phone ?? undefined,
+          guest: profile?.guest,
         };
       }));
     } else {
@@ -823,7 +828,7 @@ const Admin = () => {
                 {poolPurchases.map((p) => (
                   <div key={p.id} className="flex items-center justify-between rounded-lg border border-border p-2 sm:p-3 text-xs sm:text-sm">
                     <div>
-                      <p className="font-medium text-foreground text-xs sm:text-sm">{p.profile_name ?? 'Usuário'}</p>
+                      <p className="font-medium text-foreground text-xs sm:text-sm">{p.profile_name ?? 'Usuário'}{p.guest && <span className="ml-2 font-normal text-muted-foreground">sem conta</span>}</p>
                       <div className="flex flex-col">
                         <p className="text-[10px] sm:text-xs text-muted-foreground">
                           {new Date(p.created_at!).toLocaleDateString('pt-BR')}

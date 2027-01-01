@@ -1,7 +1,7 @@
 import { brl } from '@/lib/money';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Trophy, Shield, Zap, ChevronLeft, ChevronRight, HelpCircle, History, Gift, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -145,6 +145,7 @@ const WinningsCarousel = ({ winnings }: { winnings: PoolWithType[] }) => {
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const [pools, setPools] = useState<PoolWithType[]>([]);
   const [recentWinnings, setRecentWinnings] = useState<PoolWithType[]>([]);
   const [selectedPool, setSelectedPool] = useState<PoolWithType | null>(null);
@@ -158,7 +159,7 @@ const Index = () => {
     const poolId = params.get('pool');
     if (poolId) {
       if (!user && !authLoading) {
-        window.location.href = `/login?pool=${poolId}`;
+        navigate(`/bolao/${poolId}`, { replace: true });
         return;
       }
       if (user && pools.length > 0) {
@@ -212,7 +213,7 @@ const Index = () => {
 
   const handleBuy = (pool: Tables<'pools'>) => {
     if (!user) {
-      window.location.href = `/login?pool=${pool.id}`;
+      navigate(`/bolao/${pool.id}`);
       return;
     }
     setSelectedPool(pool as PoolWithType);

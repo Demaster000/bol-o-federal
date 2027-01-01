@@ -29,9 +29,31 @@ W() { curl -sS -m 60 -o /dev/null -w '%{http_code}' -H "asaas-access-token: $1" 
 [ "$(W errado)" = 401 ] || erro "o webhook aceitou um token errado"; [ "$(W tok)" = 200 ] && [ "$(W tok)" = 200 ] || erro "o webhook falhou"
 [ "$(sql -c "select sold_quotas||'/'||(select count(*) from pool_purchases) from pools")" = 2/1 ] || erro "as cotas não foram registradas direito"; passo "pagamento confirmado uma vez só"
 api "$U/functions/v1/asaas-check-status" -d "{\"payment_id\":\"$ID\"}" | grep -q '"paid"' || erro "a consulta não mostrou o pagamento"; passo "consulta do pagamento"
+# compra por link, sem conta
+fn() { curl -sS -m 60 -H "apikey: $A" -H "Authorization: Bearer $A" -H 'Content-Type: application/json' "$U/functions/v1/$1" -d "$2"; }
+B2="$(api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "${B/\"total_quotas\":3/\"total_quotas\":20}" | j '[0]["id"]')"
+G() { echo "{\"pool_id\":\"$B2\",\"quantity\":2,\"guest\":{\"name\":\"Ana Souza\",\"cpf\":\"$1\",\"phone\":\"$2\",\"accepted\":true}}"; }
+fn asaas-create-charge "$(G 11111111111 11988887777)" | grep -q 'CPF inválido' || erro "aceitou CPF inválido"
+fn asaas-create-charge "{\"pool_id\":\"$B2\",\"quantity\":1}" | grep -q payment_id && erro "vendeu sem conta e sem dados"
+comprar() { R="$(fn asaas-create-charge "$(G "$1" "$2")")"; ID="$(echo "$R" | j '["payment_id"]')" || erro "a compra por link falhou: $R"; TG="$(echo "$R" | j '["guest_token"]')"; }
+pagar() { X="$(sql -c "select txid from pix_payments where id='$ID'")"; curl -s -X POST "http://127.0.0.1:8099/pagar/$X" -d '' >/dev/null; fn asaas-check-status "{\"payment_id\":\"$ID\",\"guest_token\":\"$TG\"}" | grep -q '"paid"' || erro "o pagamento sem conta não foi confirmado"; }
+comprar 52998224725 "(11) 98888-7777"; passo "compra por link gera PIX"
+fn asaas-check-status "{\"payment_id\":\"$ID\",\"guest_token\":\"$(printf '0%.0s' {1..64})\"}" | grep -q 'não encontrado' || erro "outro aparelho viu a compra"
+SENHA() { fn whatsapp-reset-password "{\"action\":\"create_password\",\"guest_token\":\"$TG\",\"password\":\"senha-nova-1\"}"; }
+SENHA | grep -q 'ainda não foi confirmado' || erro "criou senha antes de pagar"
+pagar; S="$(SENHA)"; TK2="$(echo "$S" | j '["session"]["access_token"]')" || erro "a senha não foi criada: $S"; passo "senha criada depois do pagamento"
+minhas() { curl -sS -H "apikey: $A" -H "Authorization: Bearer $TK2" "$U/rest/v1/pool_purchases?select=quantity&pool_id=eq.$B2" | j '.__len__()'; }
+[ "$(minhas)" = 1 ] || erro "as cotas não apareceram na conta"; passo "cotas na conta nova"
+fn whatsapp-reset-password '{"action":"login","cpf":"52998224725","password":"errada"}' | grep -q 'incorretos' || erro "entrou com senha errada"
+fn whatsapp-reset-password '{"action":"login","cpf":"529.982.247-25","password":"senha-nova-1"}' | grep -q access_token || erro "não entrou com o CPF"; passo "entrada com CPF e senha"
+comprar 52998224725 11977776666; pagar; SENHA | grep -q has_account || erro "criou segunda conta para o mesmo CPF"
+fn whatsapp-reset-password "{\"action\":\"login\",\"cpf\":\"52998224725\",\"password\":\"senha-nova-1\",\"guest_token\":\"$TG\"}" | grep -q '"attached":true' || erro "não juntou a compra à conta"
+[ "$(minhas)" = 2 ] || erro "a segunda compra não entrou na conta"; passo "compra nova junta na conta que já existe"
+comprar 39053344705 11966665555; comprar 39053344705 11966665555; fn asaas-create-charge "$(G 39053344705 11966665555)" | grep -q '2 PIX em aberto' || erro "deixou prender cotas sem limite"; passo "limite de reservas sem pagar"
+[ "$(curl -sS -H "apikey: $A" -H "Authorization: Bearer $TK2" "$U/rest/v1/guest_buyers?select=id,cpf" | j '.__len__()')" = 0 ] || erro "um cliente viu dados de outros compradores"; passo "dados dos compradores protegidos"
 D="$(api -H 'Prefer: return=representation' "$U/rest/v1/pools" -d "${B/\"title\"/\"status\":\"draft\",\"title\"}" | j '[0]["id"]')" || erro "o rascunho não foi criado"
 [ "$(curl -sS -m 60 -H "apikey: $A" "$U/rest/v1/pools?select=id&id=eq.$D")" = "[]" ] || erro "o rascunho aparece para o público"; passo "rascunho só para administradores"
-K="$(sql -c "select id from pool_purchases limit 1")"; I="$(sql -c "select user_id from pool_purchases limit 1")"
+K="$(sql -c "select id from pool_purchases where pool_id='$P'")"; I="$(sql -c "select user_id from pool_purchases where pool_id='$P'")"
 Q="{\"user_id\":\"$I\",\"pool_id\":\"$P\",\"purchase_id\":\"$K\",\"cpf\":\"12345678909\",\"pix_key\":\"x\",\"full_name\":\"Teste\",\"amount\":999999}"
 [ "$(api -o /dev/null -w '%{http_code}' "$U/rest/v1/prize_claims" -d "$Q")" = 400 ] || erro "aceitou pedido de prêmio antes do sorteio"
 sql -c "update pools set status='drawn', prize_amount=100 where id='$P'"; api "$U/rest/v1/prize_claims" -d "$Q" >/dev/null

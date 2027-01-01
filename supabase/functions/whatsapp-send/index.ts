@@ -74,7 +74,7 @@ async function sendBroadcastOpenPools(supabaseAdmin: any, settings: WhatsAppSett
 
   for (const pool of openPools) {
     const drawDate = pool.draw_date ? new Date(pool.draw_date) : null;
-    const poolLink = siteUrl ? `${siteUrl}/?pool=${pool.id}` : "Acesse o site";
+    const poolLink = siteUrl ? `${siteUrl}/bolao/${pool.id}` : "Acesse o site";
 
     let deadlineCotas = "A definir";
     if (drawDate) {
@@ -222,7 +222,7 @@ serve(async (req: Request) => {
         const { id, title, price, prize, draw_date, lottery_type_name } = data;
         const lotteryName = lottery_type_name || "Loteria";
         const siteUrl = (settings.site_url || "").replace(/\/$/, "");
-        const poolLink = siteUrl ? `${siteUrl}/?pool=${id}` : "Acesse o site";
+        const poolLink = siteUrl ? `${siteUrl}/bolao/${id}` : "Acesse o site";
         const prizeFormatted = prize ? `R$ ${Number(prize).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "A definir";
         
         let deadlineCotas = "A definir";

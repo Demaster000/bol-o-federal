@@ -13,6 +13,7 @@ import Admin from "./pages/Admin";
 import FAQ from "./pages/FAQ";
 import Results from "./pages/Results";
 import NotFound from "./pages/NotFound";
+import PoolPage from "./pages/PoolPage";
 
 const queryClient = new QueryClient();
 
@@ -26,6 +27,7 @@ const App = () => (
           <CpfRequiredDialog />
           <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/bolao/:id" element={<PoolPage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/dashboard" element={<Dashboard />} />

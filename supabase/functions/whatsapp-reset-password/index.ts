@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { accountAction, createAccount } from "./account.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -31,7 +32,14 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    const { action, phone, code, new_password } = await req.json();
+    const body = await req.json();
+    const { action, phone, code, new_password } = body;
+
+    // Criar senha e entrar com CPF não dependem do WhatsApp
+    const result = await accountAction(supabaseAdmin, body);
+    if (result) {
+      return new Response(JSON.stringify(result.body), { status: result.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Get WhatsApp settings for sending
     const { data: settings } = await supabaseAdmin
@@ -78,6 +86,16 @@ serve(async (req: Request) => {
                    pNormalized === normalizedPhone.replace(/^55/, "") ||
                    "55" + pNormalized === normalizedPhone;
           });
+        }
+
+        // Comprou pelo link e ainda não criou a senha: o código vai para o telefone da compra
+        if (!profile) {
+          const { data: guests } = await supabaseAdmin.from("guest_buyers").select("id").eq("phone", normalizedPhone)
+            .is("claimed_by", null).order("created_at", { ascending: false }).limit(20);
+          for (const g of guests ?? []) {
+            const { count } = await supabaseAdmin.from("pool_purchases").select("id", { count: "exact", head: true }).eq("user_id", g.id);
+            if (count) { profile = { user_id: g.id, phone: normalizedPhone }; break; }
+          }
         }
 
         if (!profile) {
@@ -204,6 +222,19 @@ serve(async (req: Request) => {
             JSON.stringify({ error: "Código inválido ou expirado" }),
             { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
+        }
+
+        // O código era de uma compra sem conta: cria a conta com a senha escolhida
+        const { data: guest } = await supabaseAdmin.from("guest_buyers").select("*").eq("id", resetUserId).is("claimed_by", null).maybeSingle();
+        if (guest) {
+          const r = await createAccount(supabaseAdmin, guest, new_password);
+          // telefone confirmado pelo código: traz também outras compras do mesmo CPF e telefone
+          const userId = (r.body.session as { user_id?: string } | null)?.user_id;
+          if (userId) {
+            const { data: others } = await supabaseAdmin.from("guest_buyers").select("id").eq("cpf", guest.cpf).eq("phone", guest.phone).is("claimed_by", null);
+            for (const o of others ?? []) await supabaseAdmin.rpc("attach_guest", { p_guest: o.id, p_user: userId });
+          }
+          return new Response(JSON.stringify({ message: "Senha criada com sucesso!", ...r.body }), { status: r.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
         }
 
         // Update password via admin API
