@@ -31,7 +31,7 @@ fi
 fala "2/7 Docker"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l # não reinicia os serviços do outro projeto
 if ! docker compose version >/dev/null 2>&1; then apt-get update -q; apt-get install -yq docker.io docker-compose-v2; fi
-command -v openssl >/dev/null || apt-get install -yq openssl
+command -v openssl >/dev/null && command -v rsync >/dev/null || apt-get install -yq openssl rsync
 systemctl enable --now docker
 # teto do bolão inteiro: 3 GB, 2 núcleos e menos prioridade que o resto do servidor
 cat > /etc/systemd/system/sorte.slice <<'FIM'
@@ -69,9 +69,9 @@ compor up -d --wait --wait-timeout 300 $SERVICOS || { compor ps; compor logs --t
 fala "5/7 Tabelas"
 if [ "$(banco -c "select to_regclass('public.pools') is not null")" = t ]; then
   /bin/bash "$ORIGEM/servidor/copia.sh"
-  for m in "$ORIGEM"/supabase/migrations/2027*.sql; do banco -1 < "$m" >/dev/null; done; echo "Banco atualizado. Os dados continuam lá."
+  bash "$ORIGEM/servidor/migrar.sh" "$ORIGEM/supabase/migrations"; echo "Banco atualizado. Os dados continuam lá."
 else
-  banco < "$ORIGEM/banco/instalar_banco.sql" >/dev/null; echo "Banco criado."
+  banco < "$ORIGEM/banco/instalar_banco.sql" >/dev/null; bash "$ORIGEM/servidor/migrar.sh" "$ORIGEM/supabase/migrations" >/dev/null; echo "Banco criado."
 fi
 SEGREDO="$(sed -n 's/^CRON_SECRET=//p' "$SB/.env")"
 banco >/dev/null <<FIM
@@ -121,7 +121,7 @@ if ! caddy validate --config "$CADDY" --adapter caddyfile >"$ANTES/log" 2>&1 || 
 fi
 
 fala "7/7 Cópia de segurança e comandos"
-install -d -m 755 /usr/local/lib/sorte; install -m 755 "$ORIGEM/servidor/copia.sh" /usr/local/lib/sorte/copia.sh
+install -d -m 755 /usr/local/lib/sorte; install -m 755 "$ORIGEM/servidor/copia.sh" "$ORIGEM/servidor/migrar.sh" /usr/local/lib/sorte/; install -m 755 "$ORIGEM/servidor/receber.sh" /usr/local/sbin/sorte-receber
 install -m 755 "$ORIGEM/servidor/sorte-admin" "$ORIGEM/servidor/sorte-asaas" /usr/local/sbin/
 cat > /etc/systemd/system/sorte-copia.service <<'FIM'
 [Unit]
@@ -139,7 +139,27 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 FIM
-systemctl daemon-reload; systemctl enable --now sorte-copia.timer; bash /usr/local/lib/sorte/copia.sh; touch "$SB/.pronto"
+# publicação automática: a cada 2 minutos vê se há versão nova aprovada no GitHub
+cat > /etc/systemd/system/sorte-receber.service <<'FIM'
+[Unit]
+Description=Publica a versão aprovada do Sorte Compartilhada
+After=network-online.target docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sorte-receber
+TimeoutStartSec=20min
+Nice=10
+FIM
+cat > /etc/systemd/system/sorte-receber.timer <<'FIM'
+[Unit]
+Description=Procura versão nova do Sorte Compartilhada
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=2min
+[Install]
+WantedBy=timers.target
+FIM
+systemctl daemon-reload; systemctl enable --now sorte-receber.timer; systemctl start --no-block sorte-receber.service; systemctl enable --now sorte-copia.timer; bash /usr/local/lib/sorte/copia.sh; touch "$SB/.pronto"
 
 outro && echo "A Bonecada continua respondendo normalmente."
 docker stats --no-stream --format '{{.Name}}: {{.MemUsage}}'; free -m | head -2
