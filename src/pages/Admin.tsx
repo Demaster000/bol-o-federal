@@ -605,7 +605,7 @@ const Admin = () => {
                       {pool.prize_amount ? ` • Prêmio: ${brl(Number(pool.prize_amount))}` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 border-t border-border pt-3 [&>button]:px-3">
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3 [&>button]:px-3">
                     {pool.status === 'draft' ? (
                       <Button className="bg-gradient-green text-primary-foreground hover:opacity-90" onClick={() => handleStatus(pool, 'open', 'Bolão publicado!')}>
                         <Send className="mr-2 h-4 w-4" /> Publicar
