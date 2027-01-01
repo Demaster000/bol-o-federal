@@ -22,6 +22,9 @@ const Register = () => {
       redirectPath += `&redirect=${encodeURIComponent(redirect)}`;
     }
     
+    const ref = searchParams.get('ref');
+    if (ref) redirectPath += `&ref=${encodeURIComponent(ref)}`;
+
     navigate(redirectPath, { replace: true });
   }, [navigate, searchParams]);
 

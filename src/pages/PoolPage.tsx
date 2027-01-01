@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { lotteryColor } from '@/lib/lottery';
+import { clearReferral, savedReferral } from '@/lib/referral';
 import BuyQuotaDialog from '@/components/BuyQuotaDialog';
 import BuyTerms from '@/components/BuyTerms';
 import PoolGames from '@/components/PoolGames';
@@ -59,7 +60,7 @@ const PoolPage = () => {
   const check = useCallback(async (o: GuestOrder) => {
     const { ok, data } = await callFunction('asaas-check-status', { payment_id: o.paymentId, guest_token: o.token });
     if (!ok) return;
-    if (data.status === 'paid') { setStep((s) => (s === 'login' ? s : 'password')); loadPool(); }
+    if (data.status === 'paid') { clearReferral(); setStep((s) => (s === 'login' ? s : 'password')); loadPool(); }
     else if (data.status === 'review') setStep('review');
     else if (data.status === 'expired') { setStep('expired'); saveOrder({ ...o, qrCode: undefined, qrCodeImage: undefined }); }
   }, [loadPool]);
@@ -121,7 +122,7 @@ const PoolPage = () => {
     setBusy(true);
     const { ok, data } = await callFunction('asaas-create-charge', {
       pool_id: pool.id, quantity: form.quantity,
-      guest: { name: form.name, cpf: form.cpf, phone: form.phone, accepted: form.accepted, token: readOrder()?.token },
+      guest: { name: form.name, cpf: form.cpf, phone: form.phone, accepted: form.accepted, token: readOrder()?.token, ref: savedReferral() },
     });
     setBusy(false);
     if (!ok || !data.qr_code) {

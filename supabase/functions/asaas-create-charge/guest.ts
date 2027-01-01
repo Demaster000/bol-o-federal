@@ -36,13 +36,21 @@ export async function guestBuyer(db: any, g: any, quantity: number, ip: string):
   if ((open ?? 0) >= 2) throw new UserError("Você já tem 2 PIX em aberto. Pague um deles ou espere 30 minutos.");
   await db.rpc("cleanup_guest_buyers");
 
+  // veio pelo link de um amigo: o banco confere se é cliente novo. Falha aqui não impede a compra
+  const refer = async (id: string) => {
+    if (typeof g?.ref !== "string" || !/^[0-9a-z]{8}$/i.test(g.ref)) return;
+    const { error } = await db.rpc("register_guest_referral", { p_guest: id, p_code: g.ref });
+    if (error) console.error("register_guest_referral", error.message);
+  };
+
   // mesmo aparelho, mesmo CPF e telefone: junta com a compra anterior
   if (typeof g?.token === "string" && /^[0-9a-f]{64}$/.test(g.token)) {
     const { data: old } = await db.from("guest_buyers").select("id,cpf,phone,claimed_by").eq("token_hash", await sha256(g.token)).maybeSingle();
-    if (old && !old.claimed_by && old.cpf === cpf && old.phone === phone) return { id: old.id, token: g.token, name, cpf, phone };
+    if (old && !old.claimed_by && old.cpf === cpf && old.phone === phone) { await refer(old.id); return { id: old.id, token: g.token, name, cpf, phone }; }
   }
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join("");
   const { data: row, error } = await db.from("guest_buyers").insert({ full_name: name, cpf, phone, token_hash: await sha256(token) }).select("id").single();
   if (error) throw error;
+  await refer(row.id);
   return { id: row.id, token, name, cpf, phone };
 }

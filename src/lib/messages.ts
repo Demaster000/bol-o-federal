@@ -29,7 +29,7 @@ export const resultMessage = (title: string, numbers: string, prize: number) =>
     : `Desta vez não teve prêmio. Veja os próximos bolões em ${site()}`);
 
 export const referralMessage = () =>
-  `🎁 *INDIQUE E GANHE*\n\nEntre na sua conta, pegue seu link de indicação em Meus Bolões e mande para os amigos. Quando o indicado comprar cotas, você ganha 1 cota grátis do mesmo sorteio.\n\n👉 ${site()}/dashboard`;
+  `🎁 *INDIQUE E GANHE*\n\nEntre na sua conta, pegue seu link de indicação em Meus Bolões e mande para os amigos. Na primeira compra de cada amigo, você ganha 1 cota grátis no mesmo bolão.\n\n👉 ${site()}/dashboard`;
 
 export const passwordMessage = (name: string | null, link: string, hasAccount: boolean) =>
   `Olá${name ? `, ${name.trim().split(/\s+/)[0]}` : ''}! Este é o seu link para ${hasAccount ? 'criar uma nova senha' : 'criar sua senha e ver suas cotas'} no Sorte Compartilhada:\n\n${link}\n\nEle vale por 24 horas e só funciona uma vez. Não repasse para ninguém.`;

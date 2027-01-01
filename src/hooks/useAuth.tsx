@@ -1,5 +1,6 @@
 import { useState, useEffect, createContext, useContext } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { clearReferral } from '@/lib/referral';
 import type { User, Session } from '@supabase/supabase-js';
 
 interface AuthContextType {
@@ -111,22 +112,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       
       if (!signInError && referralCode) {
-        try {
-          const { data: referrerUserId } = await supabase
-            .rpc('lookup_referral_code', { _code: referralCode });
-          
-          if (referrerUserId) {
-            const { data: currentUser } = await supabase.auth.getUser();
-            if (currentUser?.user && referrerUserId !== currentUser.user.id) {
-              await supabase.from('referrals').insert({
-                referrer_id: referrerUserId,
-                referred_id: currentUser.user.id,
-              });
-            }
-          }
-        } catch (e) {
-          console.error('Referral tracking error:', e);
-        }
+        // o banco confere se é cliente novo
+        const { error: referralError } = await supabase.rpc('register_referral' as never, { _code: referralCode } as never);
+        if (referralError) console.error('Referral error:', referralError); else clearReferral();
       }
     }
     
