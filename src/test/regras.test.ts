@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseList, showPhone } from '@/lib/contacts';
 import { brl } from '@/lib/money';
 import { maskPhone, validCpf } from "@/lib/guest";
 import { countHits, gamesFromText, readGames } from '@/lib/games';
@@ -25,5 +26,18 @@ describe('dados de quem compra', () => {
   it('confere CPF e telefone', () => {
     expect(validCpf('529.982.247-25')).toBe(true); expect(validCpf('529.982.247-24')).toBe(false); expect(validCpf('111.111.111-11')).toBe(false);
     expect(maskPhone('11988887777')).toBe('(11) 98888-7777'); expect(maskPhone('1133334444')).toBe('(11) 3333-4444');
+  });
+});
+
+describe('lista de números em TXT', () => {
+  it('arruma, tira repetidos e aponta inválidos', () => {
+    const r = parseList('11988887777\r\n+55 (11) 98888-7777\n\n1188887777\n(19) 3333-4444\nabc\n123\n5521977776666');
+    expect(r.phones).toEqual(['5511988887777', '551933334444', '5521977776666']);
+    expect(r.repeated).toBe(2); expect(r.invalid).toEqual(['abc', '123']);
+    expect(showPhone('5511988887777')).toBe('(11) 98888-7777');
+  });
+  it('aguenta lista grande', () => {
+    const text = Array.from({ length: 100000 }, (_, i) => `119${String(i).padStart(8, '0')}`).join('\n');
+    expect(parseList(text).phones.length).toBe(100000);
   });
 });
